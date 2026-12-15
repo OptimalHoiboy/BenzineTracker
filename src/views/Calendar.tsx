@@ -87,7 +87,7 @@ export function Calendar() {
                 className={cn(
                   'min-h-20 rounded-lg border bg-card p-1.5 text-xs',
                   d === null && 'border-transparent bg-transparent',
-                  d !== null && iso(d) === todayIso && 'border-primary ring-1 ring-primary',
+                  d !== null && iso(d) === todayIso && 'border-primary bg-accent/50 ring-1 ring-primary',
                 )}
               >
                 {d !== null && (

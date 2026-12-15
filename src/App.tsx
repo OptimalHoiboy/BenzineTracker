@@ -1,4 +1,4 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Fuel, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/hooks/use-me'
@@ -18,14 +18,15 @@ const NAV = [
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+    'whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200',
     isActive
-      ? 'bg-primary text-primary-foreground shadow-sm'
+      ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30'
       : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
   )
 
 export default function App() {
   const { me, error, reload } = useMe()
+  const location = useLocation()
 
   const logout = async () => {
     await fetch('/api/auth/dev/logout', { method: 'POST' }).catch(() => undefined)
@@ -43,7 +44,7 @@ export default function App() {
   if (me === undefined) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-muted-foreground">Laden…</p>
+        <p className="animate-pulse text-sm text-muted-foreground">Laden…</p>
       </div>
     )
   }
@@ -52,13 +53,15 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-muted/30">
-      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b bg-background/95 shadow-sm backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-              <Fuel className="h-4 w-4 text-primary" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-teal-500 shadow-md shadow-primary/30">
+              <Fuel className="h-4 w-4 text-white" />
             </div>
-            <span className="font-bold tracking-tight">BenzineTracker</span>
+            <span className="bg-gradient-to-r from-primary to-teal-500 bg-clip-text font-bold tracking-tight text-transparent">
+              BenzineTracker
+            </span>
           </div>
           <nav className="flex flex-1 items-center gap-1 overflow-x-auto">
             {NAV.map((n) => (
@@ -79,10 +82,11 @@ export default function App() {
             </Button>
           </div>
         </div>
+        <div className="h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent" />
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-6">
-        <Routes>
+      <main key={location.pathname} className="mx-auto max-w-5xl animate-fade-in-up px-4 py-6">
+        <Routes location={location}>
           <Route path="/qr/:token" element={<QrPage />} />
           <Route path="/" element={<Dashboard me={me} onReload={reload} />} />
           <Route path="/kalender" element={<Calendar />} />

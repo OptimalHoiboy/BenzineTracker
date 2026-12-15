@@ -45,13 +45,15 @@ export function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
-      <Card className="w-full max-w-sm">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-accent/70 via-background to-background p-4">
+      <Card className="w-full max-w-sm animate-fade-in-up shadow-lg shadow-primary/10">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Fuel className="h-6 w-6 text-primary" />
+          <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-teal-500 shadow-lg shadow-primary/30">
+            <Fuel className="h-7 w-7 text-white" />
           </div>
-          <CardTitle className="text-xl">BenzineTracker</CardTitle>
+          <CardTitle className="bg-gradient-to-r from-primary to-teal-500 bg-clip-text text-xl text-transparent">
+            BenzineTracker
+          </CardTitle>
           <CardDescription>Wie ben je?</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-2">
@@ -67,6 +69,7 @@ export function Login() {
                 variant={p.id === 1 ? 'default' : 'secondary'}
                 onClick={() => login(p.id)}
                 disabled={busy !== null}
+                className="shadow-sm"
               >
                 {busy === p.id ? 'Bezig…' : p.name}
                 {p.is_admin ? ' · admin' : ''}

@@ -62,7 +62,7 @@ export function Charts() {
                       <span className="w-32 shrink-0 truncate text-muted-foreground">{c.name}</span>
                       <div className="h-4 flex-1 overflow-hidden rounded bg-muted">
                         <div
-                          className={cn('h-full rounded transition-all', BAR_COLORS[i % 2])}
+                          className={cn('h-full origin-left rounded animate-grow-x', BAR_COLORS[i % 2])}
                           style={{ width: `${Math.max(l > 0 ? 2 : 0, (l / maxL) * 100)}%` }}
                         />
                       </div>
@@ -92,7 +92,7 @@ export function Charts() {
                 {Object.entries(perPerson).map(([name, l], i) => (
                   <div
                     key={name}
-                    className={cn('flex items-center justify-center text-xs font-semibold text-white', BAR_COLORS[i % 2])}
+                    className={cn('flex origin-left items-center justify-center text-xs font-semibold text-white animate-grow-x', BAR_COLORS[i % 2])}
                     style={{ width: `${(l / total) * 100}%` }}
                   >
                     {name} {((l / total) * 100).toFixed(0)}%
