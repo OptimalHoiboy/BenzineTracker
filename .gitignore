@@ -2,7 +2,7 @@
 node_modules/
 
 # builds
-client/dist/
+dist/
 
 # runtime data (SQLite + logs)
 server/data/

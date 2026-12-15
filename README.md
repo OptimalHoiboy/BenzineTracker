@@ -18,52 +18,69 @@ per person, split fairly — no prices, just kilometers and fuel.
 
 ## Stack
 
-| Layer    | Tech                                  |
-|----------|---------------------------------------|
-| Backend  | Node.js, Express, better-sqlite3      |
-| Frontend | React 18, Vite, react-router          |
-| Auth     | Authentik (OIDC) — or DEV_MODE cookie |
-| DB       | SQLite (WAL), schema auto-applied     |
+| Layer    | Tech                                          |
+|----------|-----------------------------------------------|
+| Frontend | React 18, Vite, TypeScript, Tailwind, shadcn/ui |
+| Backend  | Express, better-sqlite3, TypeScript (Node ≥ 23.6 native TS) |
+| Auth     | Authentik (OIDC) — or DEV_MODE cookie         |
+| Tests    | vitest (frontend), node:test (backend)        |
+
+## Project layout
+
+```
+├── src/                 frontend (React SPA)
+│   ├── api/             client.ts, types.ts, errors.ts
+│   ├── components/
+│   │   ├── app/         app-specific components (TripForm, SaldoCard)
+│   │   └── ui/          shadcn/ui primitives
+│   ├── hooks/           use-me
+│   ├── lib/             utils, saldo helpers (+ tests)
+│   ├── views/           Dashboard, Calendar, Charts, Admin, QrPage, Login
+│   └── test/            vitest setup
+├── server/              backend (Express API)
+│   └── src/
+│       ├── index.ts     entry point
+│       ├── app.ts       app factory (mounts auth + routes + static)
+│       ├── config.ts    env config
+│       ├── db/          client.ts, schema.sql
+│       ├── lib/         saldo, audit, csv, tokens, persons, validate, edit-window
+│       ├── plugins/     auth (OIDC / dev cookie)
+│       ├── routes/      me, trips, fillings, reservations, cars, persons, admin, qr, dev-login
+│       └── scripts/     seed
+├── deploy/              systemd, nginx, backup, deploy.sh, smoke test
+├── docs/                API + admin documentation
+└── public/              favicon, robots.txt
+```
 
 ## Quick start (development)
 
 ```bash
-npm run setup          # installs server/ and client/ dependencies
-npm run dev            # API on :3000 (DEV_MODE) + Vite on :5173
+npm install && (cd server && npm install)   # dependencies
+npm run server:dev                          # API on :3000 (DEV_MODE)
+npm run dev                                 # UI on :5173, proxies /api → :3000
 ```
 
-Or manually:
+Or the API standalone: `cd server && npm run dev` (Node ≥ 23.6 runs TypeScript natively).
+In DEV_MODE the login screen lets you pick a user (Kai / Zusje) — no Authentik needed.
+
+## Tests & checks
 
 ```bash
-cd server && DEV_MODE=1 npm start        # API on :3000
-cd client && npm run dev                 # UI on :5173, proxies /api → :3000
+npm test                 # frontend (vitest: saldo helpers)
+npm run server:test      # backend (node:test: saldo, edit window, QR, E2E)
+npm run server:typecheck # backend tsc --noEmit
+npm run lint             # eslint
 ```
-
-In DEV_MODE the login screen lets you pick a user (Kai / Zusje) — no Authentik needed.
 
 ## Production
 
 1. Copy `server/.env.example` → `server/.env` and fill in the Authentik values
    (`AUTHENTIK_CLIENT_ID`, `AUTHENTIK_CLIENT_SECRET`, `SESSION_SECRET`).
-2. `npm run build` (builds the client into `client/dist`).
-3. `npm start` — the API serves `client/dist` itself (single process, port 3000).
+2. `npm run build` (builds the client into `dist/`).
+3. `npm run server:start` — the API serves `dist/` itself (single process, port 3000).
 4. Put a reverse proxy in front (see `deploy/nginx-benzine.conf`); the OIDC
    redirect URI must be `https://<host>/api/auth/callback`.
 5. `deploy/` contains a systemd unit, deploy script, backup script and smoke test.
-
-```bash
-npm test               # backend test suite (saldo math, edit window, QR, E2E)
-```
-
-## Project layout
-
-```
-├── server/          Express API + SQLite (src/, db/schema.sql, test/)
-├── client/          React SPA (src/views/, src/components/)
-├── deploy/          systemd, nginx, backup, deploy.sh, smoke test
-├── docs/            API + admin documentation
-└── package.json     root scripts (setup/dev/build/test/start)
-```
 
 ## API (summary)
 
