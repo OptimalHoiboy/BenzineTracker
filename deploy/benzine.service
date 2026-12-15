@@ -1,0 +1,24 @@
+[Unit]
+Description=BenzineTracker fuel-cost splitting app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=soft
+Group=soft
+WorkingDirectory=/home/soft/BenzineTracker/server
+EnvironmentFile=/home/soft/BenzineTracker/server/.env
+# nvm-installed node is symlinked into /usr/local/bin, but be explicit:
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env node server.js
+Restart=on-failure
+RestartSec=5
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/home/soft/BenzineTracker/server /home/soft/backups
+
+[Install]
+WantedBy=multi-user.target
