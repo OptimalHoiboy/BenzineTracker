@@ -1,6 +1,9 @@
 // BenzineTracker API — Express + better-sqlite3.
 // All routes under /api, JSON in/out. Auth via OIDC (prod) or DEV_MODE cookie.
 import express from 'express';
+import { existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import {
   openDb, audit, saldoForPerson, listTrips, insertTrip, listFillings, insertFilling,
@@ -289,6 +292,15 @@ export async function createServer(dbPath = process.env.DB_PATH || 'data/benzine
       + csv(fillings, ['id', 'person_id', 'person_name', 'car_id', 'car_name', 'date', 'liters', 'created_at'])
     );
   });
+
+  // ---------- static frontend (client/dist) + SPA fallback ----------
+  const distDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'client', 'dist');
+  if (existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.get(/^\/(?!api\/).*/, (req, res) => {
+      res.sendFile(join(distDir, 'index.html'));
+    });
+  }
 
   // ---------- health + error handler ----------
   app.get('/api/health', (req, res) => res.json({ ok: true, ts: new Date().toISOString() }));
