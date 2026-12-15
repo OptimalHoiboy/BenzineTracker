@@ -6,6 +6,7 @@ import CalendarView from './views/Calendar.jsx';
 import Charts from './views/Charts.jsx';
 import Admin from './views/Admin.jsx';
 import QrPage from './views/QrPage.jsx';
+import Login from './views/Login.jsx';
 
 export default function App() {
   const [me, setMe] = useState(undefined); // undefined = loading, null = unauth
@@ -13,7 +14,8 @@ export default function App() {
 
   useEffect(() => {
     api.get('/api/me').then(setMe).catch((e) => {
-      if (e.status !== 401) setErr(e.message);
+      if (e.status === 401) setMe(null);
+      else setErr(e.message);
     });
   }, []);
 
@@ -27,7 +29,7 @@ export default function App() {
             me === undefined && !err ? (
               <div className="center"><p>Laden…</p></div>
             ) : me === null ? (
-              <Navigate to="/api/auth/login" replace />
+              <Login />
             ) : !me ? (
               <div className="center"><p>{err || 'Er ging iets mis bij het inloggen.'}</p></div>
             ) : (

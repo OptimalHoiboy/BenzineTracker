@@ -45,7 +45,7 @@ export async function setupAuth(app, db) {
     });
 
     app.use((req, res, next) => {
-      const id = Number(req.cookies?.[DEV_COOKIE]);
+      console.error("[dev-mw] req.cookies=", JSON.stringify(req.cookies), "hdr=", req.headers.cookie); const id = Number(req.cookies?.[DEV_COOKIE]);
       req.person = Number.isInteger(id)
         ? db.prepare('SELECT * FROM persons WHERE id = ?').get(id) || null
         : null;

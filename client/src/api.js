@@ -20,9 +20,8 @@ async function request(path, { method = 'GET', body } = {}) {
     throw new ApiError(0, 'Geen verbinding met de server. Is de backend draaiend op poort 3000?');
   }
   if (res.status === 401) {
-    // Not logged in -> backend handles login redirect.
-    window.location.href = '/api/auth/login';
-    throw new ApiError(401, 'Niet ingelogd...');
+    // Not logged in -> let the app show its Login view (dev picker or OIDC redirect).
+    throw new ApiError(401, 'Niet ingelogd');
   }
   const text = await res.text();
   let data = null;
