@@ -1,0 +1,20 @@
+# dependencies
+node_modules/
+
+# builds
+client/dist/
+
+# runtime data (SQLite + logs)
+server/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.log
+
+# secrets
+.env
+*.pem
+
+# misc
+.DS_Store

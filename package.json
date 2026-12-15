@@ -1,0 +1,16 @@
+{
+  "name": "benzinetracker",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Fuel-cost splitting for shared cars (Express + React + SQLite)",
+  "scripts": {
+    "setup": "npm --prefix server install && npm --prefix client install",
+    "dev": "npm run dev --prefix server & npm run dev --prefix client",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "test": "npm --prefix server test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

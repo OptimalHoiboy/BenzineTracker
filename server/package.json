@@ -6,7 +6,8 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test --test-force-exit test/"
+    "test": "node --test --test-force-exit test/",
+    "dev": "DEV_MODE=1 PORT=3000 node src/server.js"
   },
   "engines": {
     "node": ">=20"
