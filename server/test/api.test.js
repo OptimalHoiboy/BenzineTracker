@@ -5,23 +5,23 @@ import { saldoForPerson, canEditOwnRow, ensureToken, personByToken, regenerateTo
 
 process.env.DEV_MODE = '1';
 
-test('saldo: 100km at 5.5 l/100km + 10L filled = 4.5', () => {
-  const { db } = createServer(':memory:');
+test('saldo: 100km at 5.5 l/100km + 10L filled = 4.5', async () => {
+  const { db } = await createServer(':memory:');
   db.prepare('INSERT INTO trips (person_id, car_id, date, km) VALUES (1, 1, ?, 100)').run('2026-12-01');
   db.prepare('INSERT INTO fillings (person_id, car_id, date, liters) VALUES (1, 1, ?, 10)').run('2026-12-02');
   assert.strictEqual(Math.round(saldoForPerson(db, 1) * 100) / 100, 4.5);
   db.close();
 });
 
-test('saldo: per-trip override changes consumption', () => {
-  const { db } = createServer(':memory:');
+test('saldo: per-trip override changes consumption', async () => {
+  const { db } = await createServer(':memory:');
   db.prepare('INSERT INTO trips (person_id, car_id, date, km, l_100km_override) VALUES (1, 1, ?, 100, 8.0)').run('2026-12-01');
   assert.strictEqual(saldoForPerson(db, 1), -8);
   db.close();
 });
 
-test('edit window: owner within 1h ok, older 403, admin always ok', () => {
-  const { db } = createServer(':memory:');
+test('edit window: owner within 1h ok, older 403, admin always ok', async () => {
+  const { db } = await createServer(':memory:');
   const person = db.prepare('SELECT * FROM persons WHERE id = 2').get(); // non-admin
   const admin = db.prepare('SELECT * FROM persons WHERE id = 1').get();
   assert.ok(canEditOwnRow(db, { person_id: 2, created_at: new Date().toISOString() }, person).ok);
@@ -30,16 +30,16 @@ test('edit window: owner within 1h ok, older 403, admin always ok', () => {
   db.close();
 });
 
-test('reservations: overlap detection query works', () => {
-  const { db } = createServer(':memory:');
+test('reservations: overlap detection query works', async () => {
+  const { db } = await createServer(':memory:');
   db.prepare('INSERT INTO reservations (car_id, person_id, date_start, date_end, note) VALUES (1, 1, ?, ?, ?)').run('2026-12-10', '2026-12-20', 'x');
   const overlap = db.prepare('SELECT id FROM reservations WHERE car_id = 1 AND date_start <= ? AND date_end >= ?').all('2026-12-15', '2026-12-12');
   assert.strictEqual(overlap.length, 1);
   db.close();
 });
 
-test('QR tokens: valid resolves, invalid does not; regenerate invalidates old', () => {
-  const { db } = createServer(':memory:');
+test('QR tokens: valid resolves, invalid does not; regenerate invalidates old', async () => {
+  const { db } = await createServer(':memory:');
   const t1 = ensureToken(db, 1);
   assert.ok(t1.length >= 16);
   assert.strictEqual(personByToken(db, t1).id, 1);
@@ -52,9 +52,7 @@ test('QR tokens: valid resolves, invalid does not; regenerate invalidates old', 
 });
 
 test('HTTP end-to-end: health + dev login + trip CRUD + saldo', async () => {
-  const { app, db } = createServer(':memory:');
-  const { setupAuth } = await import('../src/auth.js');
-  await setupAuth(app, db);
+  const { app, db } = await createServer(':memory:');
   const srv = app.listen(0);
   srv.keepAliveTimeout = 1;
   srv.headersTimeout = 2000;

@@ -11,7 +11,7 @@ import {
   badRequest, notFound, isoDate, posNumber, optPosNumber, posInt, requiredString,
 } from './validate.js';
 
-export function createServer(dbPath = process.env.DB_PATH || 'data/benzine.db') {
+export async function createServer(dbPath = process.env.DB_PATH || 'data/benzine.db') {
   const db = openDb(dbPath);
   const app = express();
   app.use(express.json({ limit: '256kb' }));
@@ -20,9 +20,9 @@ export function createServer(dbPath = process.env.DB_PATH || 'data/benzine.db') 
   // ---------- helpers ----------
   const personOf = (req) => req.person || null;
 
-  // ---------- auth (mounted before routes) ----------
-  // NOTE: setupAuth is async in production mode (dynamic import of express-openid-connect).
-  // It is awaited by the caller before the first request is served.
+  // ---------- auth (MUST be mounted before any route reading req.person) ----------
+  // setupAuth is async in production mode (dynamic import of express-openid-connect).
+  await setupAuth(app, db);
 
   // ---------- me ----------
   app.get('/api/me', requireAuth, (req, res) => {
@@ -303,7 +303,7 @@ export function createServer(dbPath = process.env.DB_PATH || 'data/benzine.db') 
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { app, db } = createServer();
+  const { app, db } = await createServer();
   const port = Number(process.env.PORT || 3000);
   // setupAuth is async in production mode (dynamic import of express-openid-connect).
   // Await it BEFORE listening so the first request is never served unauthenticated.
