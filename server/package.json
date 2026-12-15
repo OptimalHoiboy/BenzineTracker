@@ -1,0 +1,25 @@
+{
+  "name": "benzinetracker-server",
+  "version": "1.0.0",
+  "description": "BenzineTracker backend: Express + better-sqlite3 fuel cost splitting API",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test --test-force-exit test/"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.0.0",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.0"
+  },
+  "optionalDependencies": {
+    "express-openid-connect": "^2.17.1"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true
+  }
+}
