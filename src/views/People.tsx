@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '@/api/client'
 import type { Filling, MeResponse, Person, Trip } from '@/api/types'
 import { copyText } from '@/lib/clipboard'
@@ -239,14 +240,14 @@ function QrDialog({ title, url, copied, onCopy, onRevoke, onClose }: QrDialogPro
     }
   }, [url])
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-black/80 p-4"
       onClick={onClose}
       role="presentation"
     >
       <div
-        className="relative top-50% grid w-full max-w-sm -translate-y-1/2 gap-4 rounded-lg border bg-background p-6 shadow-lg"
+        className="fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border bg-background p-6 shadow-lg"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -285,5 +286,8 @@ function QrDialog({ title, url, copied, onCopy, onRevoke, onClose }: QrDialogPro
         </div>
       </div>
     </div>
+  ,
+    document.body,
+    'qr-dialog',
   )
 }
