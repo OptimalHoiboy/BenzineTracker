@@ -3,6 +3,7 @@ import { api } from '@/api/client'
 import type { Filling, MeResponse, Person, Trip } from '@/api/types'
 import { SaldoCard } from '@/components/app/SaldoCard'
 import { TripForm } from '@/components/app/TripForm'
+import { FillingForm } from '@/components/app/FillingForm'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -78,6 +79,7 @@ export function Dashboard({ me, onReload }: DashboardProps) {
       </p>
 
       <TripForm cars={me.cars} persons={persons} defaultPersonId={me.person.id} onSaved={onReload} />
+      <FillingForm cars={me.cars} me={me} onSaved={onReload} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

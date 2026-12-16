@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import type { MeResponse, Person, Trip } from '@/api/types'
 import { ReservationForm } from '@/components/app/ReservationForm'
@@ -164,14 +164,17 @@ export function Calendar({ me }: CalendarProps) {
                     <span className="tabular-nums text-muted-foreground">
                       {resLabel(r)} → {r.end_time && r.date_end === r.date_start.slice(0, 10) ? r.end_time : r.date_end.slice(0, 10)}
                     </span>
-                    {isAdmin && (
+                    {(isAdmin || r.person_id === me.person.id) && (
                       <>
-                        <Button variant="outline" size="sm" onClick={() => setEditRes(r)}>
-                          <Pencil className="h-3.5 w-3.5" /> Wijzig
-                        </Button>
+                        {isAdmin && (
+                          <Button variant="outline" size="sm" onClick={() => setEditRes(r)}>
+                            <Pencil className="h-3.5 w-3.5" /> Wijzig
+                          </Button>
+                        )}
                         <Button
                           variant="outline"
                           size="sm"
+                          title="Verwijder reservering"
                           onClick={async () => {
                             try {
                               await api.del(`/api/reservations/${r.id}`)
@@ -203,7 +206,6 @@ function WeekView({
   tripsFor,
   resFor,
   personName,
-  resLabel,
 }: {
   days: Date[]
   todayIso: string
@@ -212,36 +214,80 @@ function WeekView({
   personName: (id: number) => string
   resLabel: (r: Reservation) => string
 }) {
+  // Google Calendar-achtige weekweergave: uurrijen 7:00-22:00.
+  const hours = Array.from({ length: 16 }, (_, i) => i + 7) // 7:00 t/m 22:00
+
+  const resHour = (r: Reservation): number | null =>
+    r.start_time ? parseInt(r.start_time.split(':')[0], 10) : null
+
   return (
-    <div className="grid grid-cols-7 gap-1">
-      {days.map((d) => {
-        const key = iso(d)
-        const isToday = key === todayIso
-        return (
-          <div
-            key={key}
-            className={cn(
-              'flex min-h-40 flex-col gap-1 rounded-lg border bg-card p-1.5',
-              isToday && 'border-primary ring-1 ring-primary',
-            )}
-          >
-            <div className="text-center text-xs font-semibold uppercase text-muted-foreground">
-              {d.toLocaleDateString('nl-NL', { weekday: 'short' })}{' '}
-              <span className="text-sm">{d.getDate()}</span>
+    <div className="overflow-x-auto rounded-lg border bg-background">
+      <div className="grid min-w-[700px] grid-cols-[3.5rem_repeat(7,1fr)]">
+        {/* Header: lege hoek + dag-namen */}
+        <div className="sticky top-0 z-10 border-b bg-background p-2" />
+        {days.map((d) => {
+          const key = iso(d)
+          const isToday = key === todayIso
+          return (
+            <div
+              key={key}
+              className={cn(
+                'sticky top-0 z-10 border-b border-l p-2 text-center text-xs font-semibold',
+                isToday && 'bg-primary/10 text-primary',
+              )}
+            >
+              {d.toLocaleDateString('nl-NL', { weekday: 'short' })} {d.getDate()}
             </div>
-            {tripsFor(key).map((t) => (
-              <div key={t.id} className="truncate rounded bg-primary/25 px-1 py-0.5 text-xs font-medium text-primary" title={`${personName(t.person_id)}: ${t.km} km`}>
-                {personName(t.person_id)} · {t.km} km
-              </div>
-            ))}
-            {resFor(key).map((r) => (
-              <div key={r.id} className="truncate rounded bg-violet-500/25 px-1 py-0.5 text-xs font-medium text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name} (${resLabel(r)})`}>
-                {r.car_name.split(' ')[0]}{r.start_time ? ` ${r.start_time}` : ''}
-              </div>
-            ))}
-          </div>
-        )
-      })}
+          )
+        })}
+
+        {/* rijen per uur */}
+        {hours.map((hour) => (
+          <Fragment key={hour}>
+            <div className="border-t p-1 pr-2 text-right text-[11px] tabular-nums text-muted-foreground">
+              {hour}:00
+            </div>
+            {days.map((d) => {
+              const key = iso(d)
+              const isToday = key === todayIso
+              const events = [
+                // Ritten: datum-only, geen tijd => in elke uur-cel van die dag (compact weergeven)
+                ...tripsFor(key).map((t) => ({ kind: 'trip' as const, id: `t${t.id}`, hour: null as number | null, t })),
+                // Reserveringen: urend gebonden (start_time) of hele dag (null)
+                ...resFor(key).map((r) => ({ kind: 'res' as const, id: `r${r.id}`, hour: resHour(r), r })),
+              ]
+              return (
+                <div
+                  key={`${key}-${hour}`}
+                  className={cn('min-h-10 border-t border-l p-0.5 align-top', isToday && 'bg-primary/5')}
+                >
+                  {events
+                    .filter((e) => e.hour === null || e.hour === hour)
+                    .map((e) =>
+                      e.kind === 'trip' ? (
+                        <div
+                          key={e.id}
+                          className="mb-0.5 truncate rounded bg-primary/25 px-1 py-0.5 text-[11px] font-medium text-primary"
+                          title={`${personName(e.t.person_id)}: ${e.t.km} km`}
+                        >
+                          {personName(e.t.person_id)}
+                        </div>
+                      ) : (
+                        <div
+                          key={e.id}
+                          className="mb-0.5 truncate rounded bg-violet-500/25 px-1 py-0.5 text-[11px] font-medium text-violet-700"
+                          title={`Reservering ${e.r.person_name}: ${e.r.car_name}`}
+                        >
+                          {e.r.car_name.split(' ')[0]}
+                        </div>
+                      ),
+                    )}
+                </div>
+              )
+            })}
+          </Fragment>
+        ))}
+      </div>
     </div>
   )
 }
@@ -290,8 +336,8 @@ function MonthView({
           >
             <div className="mb-1 font-semibold tabular-nums text-muted-foreground">{d.getDate()}</div>
             {tripsFor(key).slice(0, 2).map((t) => (
-              <div key={t.id} className="mb-0.5 truncate rounded bg-primary/25 px-1 font-medium text-primary" title={`${t.person_name}: ${t.km} km`}>
-                {t.km} km
+              <div key={t.id} className="mb-0.5 truncate rounded bg-primary/25 px-1 font-medium text-primary" title={t.person_name}>
+                {t.person_name}
               </div>
             ))}
             {resFor(key).slice(0, 1).map((r) => (
