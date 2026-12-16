@@ -230,12 +230,12 @@ function WeekView({
               <span className="text-sm">{d.getDate()}</span>
             </div>
             {tripsFor(key).map((t) => (
-              <div key={t.id} className="truncate rounded bg-primary/15 px-1 py-0.5 text-xs font-medium text-primary" title={`${personName(t.person_id)}: ${t.km} km`}>
+              <div key={t.id} className="truncate rounded bg-primary/25 px-1 py-0.5 text-xs font-medium text-primary" title={`${personName(t.person_id)}: ${t.km} km`}>
                 {personName(t.person_id)} · {t.km} km
               </div>
             ))}
             {resFor(key).map((r) => (
-              <div key={r.id} className="truncate rounded bg-violet-500/15 px-1 py-0.5 text-xs font-medium text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name} (${resLabel(r)})`}>
+              <div key={r.id} className="truncate rounded bg-violet-500/25 px-1 py-0.5 text-xs font-medium text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name} (${resLabel(r)})`}>
                 {r.car_name.split(' ')[0]}{r.start_time ? ` ${r.start_time}` : ''}
               </div>
             ))}
@@ -290,12 +290,12 @@ function MonthView({
           >
             <div className="mb-1 font-semibold tabular-nums text-muted-foreground">{d.getDate()}</div>
             {tripsFor(key).slice(0, 2).map((t) => (
-              <div key={t.id} className="mb-0.5 truncate rounded bg-primary/15 px-1 font-medium text-primary" title={`${t.person_name}: ${t.km} km`}>
+              <div key={t.id} className="mb-0.5 truncate rounded bg-primary/25 px-1 font-medium text-primary" title={`${t.person_name}: ${t.km} km`}>
                 {t.km} km
               </div>
             ))}
             {resFor(key).slice(0, 1).map((r) => (
-              <div key={r.id} className="mb-0.5 truncate rounded bg-violet-500/15 px-1 font-medium text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name} (${resLabel(r)})`}>
+              <div key={r.id} className="mb-0.5 truncate rounded bg-violet-500/25 px-1 font-medium text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name} (${resLabel(r)})`}>
                 {r.car_name.split(' ')[0]}{r.start_time ? ` ${r.start_time}` : ''}
               </div>
             ))}
