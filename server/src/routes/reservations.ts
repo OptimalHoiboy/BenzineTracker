@@ -42,12 +42,6 @@ export function registerReservations(app: Express, db: Db): void {
     const end = day(isoDate(b.date_end, 'date_end'))
     if (Date.parse(end) < Date.parse(start)) throw badRequest('date_end must be >= date_start')
     if (Date.parse(start) - Date.now() > MAX_AHEAD_MS) throw badRequest('max 6 months ahead')
-    if (!getCar(db, carId)) throw badRequest('unknown car_id')
-    const overlap = findOverlappingReservation(db, carId, start, end)
-    if (overlap) {
-      res.status(409).json({ error: 'reservation overlaps an existing one for this car', conflicting_id: overlap.id })
-      return
-    }
     const note = typeof b.note === 'string' ? b.note.slice(0, 500) : null
     const startTime = time(b.start_time, 'start_time')
     const endTime = time(b.end_time, 'end_time')
@@ -57,6 +51,12 @@ export function registerReservations(app: Express, db: Db): void {
     }
     if (startTime && endTime && endTime < startTime) {
       throw badRequest('end_time must be >= start_time')
+    }
+    if (!getCar(db, carId)) throw badRequest('unknown car_id')
+    const overlap = findOverlappingReservation(db, carId, start, end)
+    if (overlap) {
+      res.status(409).json({ error: 'reservation overlaps an existing one for this car', conflicting_id: overlap.id })
+      return
     }
     const id = insertReservation(db, { carId, personId, dateStart: start, dateEnd: end, startTime, endTime, note })
     audit(db, me.name, 'reservation.create', `reservation ${id}: car=${carId} ${start}..${end}`)
@@ -74,11 +74,20 @@ export function registerReservations(app: Express, db: Db): void {
     }
     const b = (req.body ?? {}) as Record<string, unknown>
     const carId = b.car_id !== undefined ? posInt(b.car_id, 'car_id') : row.car_id
-    if (!getCar(db, carId)) throw badRequest('unknown car_id')
     const start = b.date_start !== undefined ? day(isoDate(b.date_start, 'date_start')) : row.date_start
     const end = b.date_end !== undefined ? day(isoDate(b.date_end, 'date_end')) : row.date_end
     if (Date.parse(end) < Date.parse(start)) throw badRequest('date_end must be >= date_start')
     if (Date.parse(start) - Date.now() > MAX_AHEAD_MS) throw badRequest('max 6 months ahead')
+    const note = b.note !== undefined ? (typeof b.note === 'string' ? b.note.slice(0, 500) : null) : undefined
+    const startTime = b.start_time !== undefined ? time(b.start_time, 'start_time') : row.start_time
+    const endTime = b.end_time !== undefined ? time(b.end_time, 'end_time') : row.end_time
+    if ((startTime || endTime) && start !== end) {
+      throw badRequest('start_time/end_time require a single-day booking')
+    }
+    if (startTime && endTime && endTime < startTime) {
+      throw badRequest('end_time must be >= start_time')
+    }
+    if (!getCar(db, carId)) throw badRequest('unknown car_id')
     // Re-check overlap, excluding this reservation itself.
     const overlap = db
       .prepare('SELECT id FROM reservations WHERE car_id = ? AND id != ? AND date_start <= ? AND date_end >= ?')
@@ -90,15 +99,6 @@ export function registerReservations(app: Express, db: Db): void {
     // Admins can reassign to another person; regular users cannot.
     const personId = me.is_admin && b.person_id !== undefined ? posInt(b.person_id, 'person_id') : undefined
     if (personId !== undefined && !getPerson(db, personId)) throw badRequest('unknown person_id')
-    const note = b.note !== undefined ? (typeof b.note === 'string' ? b.note.slice(0, 500) : null) : undefined
-    const startTime = b.start_time !== undefined ? time(b.start_time, 'start_time') : row.start_time
-    const endTime = b.end_time !== undefined ? time(b.end_time, 'end_time') : row.end_time
-    if ((startTime || endTime) && start !== end) {
-      throw badRequest('start_time/end_time require a single-day booking')
-    }
-    if (startTime && endTime && endTime < startTime) {
-      throw badRequest('end_time must be >= start_time')
-    }
     updateReservation(db, row.id, { carId, personId, dateStart: start, dateEnd: end, startTime, endTime, note })
     audit(db, me.name, 'reservation.update', `reservation ${row.id}`)
     res.json({ id: row.id })
