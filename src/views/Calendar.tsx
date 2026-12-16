@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/api/client'
-import type { Car, MeResponse, Person, Trip } from '@/api/types'
-import { TripForm } from '@/components/app/TripForm'
+import type { MeResponse, Person, Trip } from '@/api/types'
 import { ReservationForm } from '@/components/app/ReservationForm'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Reservation } from '@/api/types'
+import { ReservationEditDialog } from '@/views/Admin'
 
 const VIEW_KEY = '***'
 
@@ -45,6 +45,8 @@ export function Calendar({ me }: CalendarProps) {
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [persons, setPersons] = useState<Person[]>([])
   const [err, setErr] = useState<string | null>(null)
+  const [editRes, setEditRes] = useState<Reservation | null>(null)
+  const isAdmin = me.person.is_admin
 
   const switchView = (v: CalView) => {
     setView(v)
@@ -89,10 +91,13 @@ export function Calendar({ me }: CalendarProps) {
       ? `${weekStart.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })} – ${addDays(weekStart, 6).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })}`
       : anchor.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' })
 
+  const todayIso = iso(new Date())
   const resFor = (day: string) => reservations.filter((r) => r.date_start.slice(0, 10) <= day && r.date_end.slice(0, 10) >= day)
   const tripsFor = (day: string) => trips.filter((t) => t.date.startsWith(day))
   const resLabel = (r: Reservation) =>
     r.start_time ? `${r.date_start.slice(0, 10)} ${r.start_time}${r.end_time ? `–${r.end_time}` : ''}` : r.date_start.slice(0, 10)
+  // Only upcoming reservations (today or later) are useful here.
+  const upcoming = reservations.filter((r) => r.date_end.slice(0, 10) >= todayIso)
 
   return (
     <div className="grid gap-4">
@@ -135,8 +140,7 @@ export function Calendar({ me }: CalendarProps) {
         />
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <TripForm cars={me.cars} persons={persons} defaultPersonId={me.person.id} onSaved={load} />
+      <div className="grid gap-4 lg:grid-cols-1">
         <ReservationForm cars={me.cars} onSaved={load} />
       </div>
 
@@ -145,26 +149,50 @@ export function Calendar({ me }: CalendarProps) {
           <CardTitle className="text-base">Reserveringen</CardTitle>
         </CardHeader>
         <CardContent>
-          {reservations.length === 0 ? (
+          {upcoming.length === 0 ? (
             <p className="text-sm text-muted-foreground">Geen reserveringen.</p>
           ) : (
             <div className="grid gap-2">
-              {reservations.map((r) => (
+              {upcoming.map((r) => (
                 <div key={r.id} className="flex items-center justify-between rounded-lg border p-3 text-sm">
                   <div>
                     <span className="font-medium">{r.car_name}</span>
                     <span className="text-muted-foreground"> · {r.person_name}</span>
                     {r.note && <span className="text-muted-foreground"> · {r.note}</span>}
                   </div>
-                  <span className="tabular-nums text-muted-foreground">
-                    {resLabel(r)} → {r.end_time && r.date_end === r.date_start.slice(0, 10) ? r.end_time : r.date_end.slice(0, 10)}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="tabular-nums text-muted-foreground">
+                      {resLabel(r)} → {r.end_time && r.date_end === r.date_start.slice(0, 10) ? r.end_time : r.date_end.slice(0, 10)}
+                    </span>
+                    {isAdmin && (
+                      <>
+                        <Button variant="outline" size="sm" onClick={() => setEditRes(r)}>
+                          <Pencil className="h-3.5 w-3.5" /> Wijzig
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={async () => {
+                            try {
+                              await api.del(`/api/reservations/${r.id}`)
+                              load()
+                            } catch (e) {
+                              setErr(e instanceof Error ? e.message : String(e))
+                            }
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </CardContent>
       </Card>
+      <ReservationEditDialog reservation={editRes} cars={me.cars} onClose={() => setEditRes(null)} onSaved={load} />
     </div>
   )
 }
@@ -202,12 +230,12 @@ function WeekView({
               <span className="text-sm">{d.getDate()}</span>
             </div>
             {tripsFor(key).map((t) => (
-              <div key={t.id} className="truncate rounded bg-primary/10 px-1 py-0.5 text-xs" title={`${personName(t.person_id)}: ${t.km} km`}>
+              <div key={t.id} className="truncate rounded bg-primary/15 px-1 py-0.5 text-xs font-medium text-primary" title={`${personName(t.person_id)}: ${t.km} km`}>
                 {personName(t.person_id)} · {t.km} km
               </div>
             ))}
             {resFor(key).map((r) => (
-              <div key={r.id} className="truncate rounded bg-violet-500/10 px-1 py-0.5 text-xs text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name} (${resLabel(r)})`}>
+              <div key={r.id} className="truncate rounded bg-violet-500/15 px-1 py-0.5 text-xs font-medium text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name} (${resLabel(r)})`}>
                 {r.car_name.split(' ')[0]}{r.start_time ? ` ${r.start_time}` : ''}
               </div>
             ))}
@@ -262,12 +290,12 @@ function MonthView({
           >
             <div className="mb-1 font-semibold tabular-nums text-muted-foreground">{d.getDate()}</div>
             {tripsFor(key).slice(0, 2).map((t) => (
-              <div key={t.id} className="mb-0.5 truncate" title={`${t.person_name}: ${t.km} km`}>
+              <div key={t.id} className="mb-0.5 truncate rounded bg-primary/15 px-1 font-medium text-primary" title={`${t.person_name}: ${t.km} km`}>
                 {t.km} km
               </div>
             ))}
             {resFor(key).slice(0, 1).map((r) => (
-              <div key={r.id} className="mb-0.5 truncate text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name} (${resLabel(r)})`}>
+              <div key={r.id} className="mb-0.5 truncate rounded bg-violet-500/15 px-1 font-medium text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name} (${resLabel(r)})`}>
                 {r.car_name.split(' ')[0]}{r.start_time ? ` ${r.start_time}` : ''}
               </div>
             ))}

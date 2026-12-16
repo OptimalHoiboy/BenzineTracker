@@ -22,7 +22,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   cn(
     'whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200',
     isActive
-      ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30'
+      ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30 ring-2 ring-primary/40 ring-offset-1 ring-offset-background'
       : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
   )
 
@@ -55,7 +55,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-muted/30">
-      <header className="sticky top-0 z-40 border-b bg-background/95 shadow-sm backdrop-blur">
+      <header className="sticky top-0 z-40 border-b-2 border-border bg-background/95 shadow-sm backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-teal-500 shadow-md shadow-primary/30">
@@ -86,7 +86,7 @@ export default function App() {
             </Button>
           </div>
         </div>
-        <div className="h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent" />
+        <div className="h-[2px] bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
       </header>
 
       <main key={location.pathname} className="mx-auto max-w-5xl animate-fade-in-up px-4 py-6">

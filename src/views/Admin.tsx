@@ -20,25 +20,21 @@ import { CarFront, Download, Pencil, QrCode, ShieldCheck, ShieldOff, Trash2 } fr
 export function Admin({ me }: { me: MeResponse }) {
   const [persons, setPersons] = useState<Person[]>([])
   const [cars, setCars] = useState<Car[]>([])
-  const [reservations, setReservations] = useState<Reservation[]>([])
   const [audit, setAudit] = useState<AuditEntry[]>([])
   const [err, setErr] = useState<string | null>(null)
   const [qrDialog, setQrDialog] = useState<{ name: string; url: string } | null>(null)
   const [copied, setCopied] = useState(false)
   const [editCar, setEditCar] = useState<{ id: number | null; name: string; avg: string } | null>(null)
-  const [editRes, setEditRes] = useState<Reservation | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const [p, c, r, a] = await Promise.all([
+      const [p, c, a] = await Promise.all([
         api.get<Person[]>('/api/persons'),
         api.get<Car[]>('/api/cars'),
-        api.get<Reservation[]>('/api/reservations'),
         api.get<AuditEntry[]>('/api/admin/audit?limit=50'),
       ])
       setPersons(p)
       setCars(c)
-      setReservations(r)
       setAudit(a)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
@@ -196,53 +192,6 @@ export function Admin({ me }: { me: MeResponse }) {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Reserveringen (van wie dan ook)</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {reservations.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Geen reserveringen.</p>
-          ) : (
-            <div className="grid gap-2">
-              {reservations.map((r) => (
-                <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
-                  <div>
-                    <span className="font-medium">{r.car_name}</span>
-                    <span className="text-muted-foreground"> · {r.person_name}</span>
-                    {r.note && <span className="text-muted-foreground"> · {r.note}</span>}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="secondary" className="tabular-nums">
-                      {r.start_time
-                        ? `${r.date_start.slice(0, 10)} ${r.start_time}${r.end_time ? `–${r.end_time}` : ''}`
-                        : `${r.date_start.slice(0, 10)} → ${r.date_end.slice(0, 10)}`}
-                    </Badge>
-                    <Button variant="outline" size="sm" onClick={() => setEditRes(r)}>
-                      <Pencil className="h-3.5 w-3.5" /> Wijzig
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={async () => {
-                        try {
-                          await api.del(`/api/reservations/${r.id}`)
-                          load()
-                        } catch (e) {
-                          setErr(e instanceof Error ? e.message : String(e))
-                        }
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="pb-3">
           <CardTitle className="text-base">Audit log</CardTitle>
         </CardHeader>
         <CardContent>
@@ -335,8 +284,6 @@ export function Admin({ me }: { me: MeResponse }) {
         </DialogContent>
       </Dialog>
 
-      {/* Reservation edit (admin: anyone's) */}
-      <ReservationEditDialog reservation={editRes} cars={cars} onClose={() => setEditRes(null)} onSaved={load} />
     </div>
   )
 }
@@ -364,7 +311,7 @@ function QrImage({ url }: { url: string }) {
   )
 }
 
-function ReservationEditDialog({
+export function ReservationEditDialog({
   reservation,
   cars,
   onClose,
