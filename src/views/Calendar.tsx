@@ -91,6 +91,8 @@ export function Calendar({ me }: CalendarProps) {
 
   const resFor = (day: string) => reservations.filter((r) => r.date_start.slice(0, 10) <= day && r.date_end.slice(0, 10) >= day)
   const tripsFor = (day: string) => trips.filter((t) => t.date.startsWith(day))
+  const resLabel = (r: Reservation) =>
+    r.start_time ? `${r.date_start.slice(0, 10)} ${r.start_time}${r.end_time ? `–${r.end_time}` : ''}` : r.date_start.slice(0, 10)
 
   return (
     <div className="grid gap-4">
@@ -121,9 +123,16 @@ export function Calendar({ me }: CalendarProps) {
           tripsFor={tripsFor}
           resFor={resFor}
           personName={(id) => persons.find((p) => p.id === id)?.name ?? '?'}
+          resLabel={resLabel}
         />
       ) : (
-        <MonthView anchor={anchor} todayIso={iso(today)} tripsFor={tripsFor} resFor={resFor} />
+        <MonthView
+          anchor={anchor}
+          todayIso={iso(today)}
+          tripsFor={tripsFor}
+          resFor={resFor}
+          resLabel={resLabel}
+        />
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -148,7 +157,7 @@ export function Calendar({ me }: CalendarProps) {
                     {r.note && <span className="text-muted-foreground"> · {r.note}</span>}
                   </div>
                   <span className="tabular-nums text-muted-foreground">
-                    {r.date_start.slice(0, 10)} → {r.date_end.slice(0, 10)}
+                    {resLabel(r)} → {r.end_time && r.date_end === r.date_start.slice(0, 10) ? r.end_time : r.date_end.slice(0, 10)}
                   </span>
                 </div>
               ))}
@@ -166,12 +175,14 @@ function WeekView({
   tripsFor,
   resFor,
   personName,
+  resLabel,
 }: {
   days: Date[]
   todayIso: string
   tripsFor: (day: string) => Trip[]
   resFor: (day: string) => Reservation[]
   personName: (id: number) => string
+  resLabel: (r: Reservation) => string
 }) {
   return (
     <div className="grid grid-cols-7 gap-1">
@@ -196,8 +207,8 @@ function WeekView({
               </div>
             ))}
             {resFor(key).map((r) => (
-              <div key={r.id} className="truncate rounded bg-violet-500/10 px-1 py-0.5 text-xs text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name}`}>
-                {r.car_name.split(' ')[0]}
+              <div key={r.id} className="truncate rounded bg-violet-500/10 px-1 py-0.5 text-xs text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name} (${resLabel(r)})`}>
+                {r.car_name.split(' ')[0]}{r.start_time ? ` ${r.start_time}` : ''}
               </div>
             ))}
           </div>
@@ -212,11 +223,13 @@ function MonthView({
   todayIso,
   tripsFor,
   resFor,
+  resLabel,
 }: {
   anchor: Date
   todayIso: string
   tripsFor: (day: string) => Trip[]
   resFor: (day: string) => Reservation[]
+  resLabel: (r: Reservation) => string
 }) {
   const year = anchor.getFullYear()
   const month = anchor.getMonth()
@@ -254,8 +267,8 @@ function MonthView({
               </div>
             ))}
             {resFor(key).slice(0, 1).map((r) => (
-              <div key={r.id} className="mb-0.5 truncate text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name}`}>
-                {r.car_name.split(' ')[0]}
+              <div key={r.id} className="mb-0.5 truncate text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name} (${resLabel(r)})`}>
+                {r.car_name.split(' ')[0]}{r.start_time ? ` ${r.start_time}` : ''}
               </div>
             ))}
           </div>

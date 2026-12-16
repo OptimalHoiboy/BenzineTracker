@@ -16,8 +16,17 @@ import { badRequest, isoDate, notFound, posInt } from '../lib/validate.ts'
 
 const MAX_AHEAD_MS = 1000 * 60 * 60 * 24 * 31 * 6 // ~6 months
 
-/** Normalise to YYYY-MM-DD — reservations span whole days. */
+/** Normalise to YYYY-MM-DD — date part of a datetime or a plain date. */
 const day = (v: string) => v.slice(0, 10)
+
+/** Validate an 'HH:MM' time string. */
+const time = (v: unknown, field: string): string | null => {
+  if (v === undefined || v === null || v === '') return null
+  if (typeof v !== 'string' || !/^\d{2}:\d{2}$/.test(v)) throw badRequest(`invalid ${field}, expected HH:MM`)
+  const [h, m] = v.split(':').map(Number)
+  if (h > 23 || m > 59) throw badRequest(`invalid ${field}, expected HH:MM`)
+  return v
+}
 
 export function registerReservations(app: Express, db: Db): void {
   app.get('/api/reservations', requireAuth, (_req, res) => {
@@ -40,7 +49,16 @@ export function registerReservations(app: Express, db: Db): void {
       return
     }
     const note = typeof b.note === 'string' ? b.note.slice(0, 500) : null
-    const id = insertReservation(db, { carId, personId, dateStart: start, dateEnd: end, note })
+    const startTime = time(b.start_time, 'start_time')
+    const endTime = time(b.end_time, 'end_time')
+    // Same-day hourly booking: start date must equal end date when either time is set.
+    if ((startTime || endTime) && start !== end) {
+      throw badRequest('start_time/end_time require a single-day booking')
+    }
+    if (startTime && endTime && endTime < startTime) {
+      throw badRequest('end_time must be >= start_time')
+    }
+    const id = insertReservation(db, { carId, personId, dateStart: start, dateEnd: end, startTime, endTime, note })
     audit(db, me.name, 'reservation.create', `reservation ${id}: car=${carId} ${start}..${end}`)
     res.status(201).json({ id })
   })
@@ -73,7 +91,15 @@ export function registerReservations(app: Express, db: Db): void {
     const personId = me.is_admin && b.person_id !== undefined ? posInt(b.person_id, 'person_id') : undefined
     if (personId !== undefined && !getPerson(db, personId)) throw badRequest('unknown person_id')
     const note = b.note !== undefined ? (typeof b.note === 'string' ? b.note.slice(0, 500) : null) : undefined
-    updateReservation(db, row.id, { carId, personId, dateStart: start, dateEnd: end, note })
+    const startTime = b.start_time !== undefined ? time(b.start_time, 'start_time') : row.start_time
+    const endTime = b.end_time !== undefined ? time(b.end_time, 'end_time') : row.end_time
+    if ((startTime || endTime) && start !== end) {
+      throw badRequest('start_time/end_time require a single-day booking')
+    }
+    if (startTime && endTime && endTime < startTime) {
+      throw badRequest('end_time must be >= start_time')
+    }
+    updateReservation(db, row.id, { carId, personId, dateStart: start, dateEnd: end, startTime, endTime, note })
     audit(db, me.name, 'reservation.update', `reservation ${row.id}`)
     res.json({ id: row.id })
   })

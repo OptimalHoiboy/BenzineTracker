@@ -38,8 +38,10 @@ CREATE TABLE IF NOT EXISTS reservations (
   id         INTEGER PRIMARY KEY,
   car_id     INT NOT NULL REFERENCES cars(id),
   person_id  INT NOT NULL REFERENCES persons(id),
-  date_start TEXT NOT NULL,
-  date_end   TEXT NOT NULL,
+  date_start TEXT NOT NULL,             -- ISO date or ISO datetime (local time)
+  date_end   TEXT NOT NULL,             -- ISO date or ISO datetime (local time)
+  start_time TEXT,                      -- 'HH:MM' or NULL (same-day hourly booking)
+  end_time   TEXT,                      -- 'HH:MM' or NULL
   note       TEXT NULL,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );

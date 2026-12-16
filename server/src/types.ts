@@ -42,8 +42,10 @@ export interface ReservationRow {
   id: number
   car_id: number
   person_id: number
-  date_start: string
+  date_start: string         // 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM'
   date_end: string
+  start_time?: string | null // 'HH:MM' or null (for same-day bookings)
+  end_time?: string | null
   note: string | null
   created_at: string
   person_name?: string

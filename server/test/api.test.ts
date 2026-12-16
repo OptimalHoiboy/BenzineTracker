@@ -45,6 +45,37 @@ test('reservations: overlap detection query works', async () => {
   db.close()
 })
 
+test('reservations: hourly same-day booking roundtrip + time validation', async () => {
+  const { app, db } = await inMemory()
+  const srv = app.listen(0)
+  srv.keepAliveTimeout = 1
+  srv.headersTimeout = 2000
+  await new Promise((r) => srv.once('listening', r))
+  const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`
+  // Log in as admin (dev mode seeds Kai as admin, person 1)
+  const login = await fetch(`${base}/api/auth/dev/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ person_id: 1 }),
+  })
+  const cookie = (login.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).join('; ')
+  const hdr = { 'content-type': 'application/json', cookie }
+  const day = new Date(Date.now() + 86400e3).toISOString().slice(0, 10)
+  // Hourly booking ok
+  const ok = await fetch(`${base}/api/reservations`, { method: 'POST', headers: hdr, body: JSON.stringify({ car_id: 1, date_start: day, date_end: day, start_time: '18:00', end_time: '22:00', note: 'avond' }) })
+  assert.strictEqual(ok.status, 201)
+  const list = (await (await fetch(`${base}/api/reservations`, { headers: hdr })).json()) as { start_time: string | null }[]
+  assert.strictEqual(list[0].start_time, '18:00')
+  // Invalid time rejected
+  const bad = await fetch(`${base}/api/reservations`, { method: 'POST', headers: hdr, body: JSON.stringify({ car_id: 1, date_start: day, date_end: day, start_time: '25:99' }) })
+  assert.strictEqual(bad.status, 400)
+  // Cross-day with time rejected
+  const cross = await fetch(`${base}/api/reservations`, { method: 'POST', headers: hdr, body: JSON.stringify({ car_id: 2, date_start: day, date_end: new Date(Date.now() + 2 * 86400e3).toISOString().slice(0, 10), start_time: '10:00' }) })
+  assert.strictEqual(cross.status, 400)
+  srv.close()
+  db.close()
+})
+
 test('QR tokens: valid resolves, invalid does not; regenerate invalidates old', async () => {
   const { db } = await inMemory()
   const t1 = ensureToken(db, 1)

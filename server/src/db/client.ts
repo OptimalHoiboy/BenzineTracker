@@ -15,7 +15,15 @@ export function openDb(dbPath = ':memory:'): Db {
   db.pragma('foreign_keys = ON')
   const schema = readFileSync(join(__dirname, 'schema.sql'), 'utf8')
   db.exec(schema) // idempotent: IF NOT EXISTS + INSERT OR IGNORE
+  migrate(db)
   return db
+}
+
+/** Idempotent column migrations for existing databases (fresh DBs already have them). */
+function migrate(db: Db): void {
+  const cols = new Set((db.prepare(`PRAGMA table_info(reservations)`).all() as { name: string }[]).map((c) => c.name))
+  if (!cols.has('start_time')) db.exec(`ALTER TABLE reservations ADD COLUMN start_time TEXT`)
+  if (!cols.has('end_time')) db.exec(`ALTER TABLE reservations ADD COLUMN end_time TEXT`)
 }
 
 /* ---------------- queries: cars ---------------- */
@@ -150,16 +158,16 @@ export function listReservations(db: Db): unknown[] {
 export function getReservation(
   db: Db,
   id: number,
-): { id: number; person_id: number; car_id: number; date_start: string; date_end: string; note: string | null } | undefined {
+): { id: number; person_id: number; car_id: number; date_start: string; date_end: string; start_time: string | null; end_time: string | null; note: string | null } | undefined {
   return db
-    .prepare('SELECT id, person_id, car_id, date_start, date_end, note FROM reservations WHERE id = ?')
-    .get(id) as { id: number; person_id: number; car_id: number; date_start: string; date_end: string; note: string | null } | undefined
+    .prepare('SELECT id, person_id, car_id, date_start, date_end, start_time, end_time, note FROM reservations WHERE id = ?')
+    .get(id) as { id: number; person_id: number; car_id: number; date_start: string; date_end: string; start_time: string | null; end_time: string | null; note: string | null } | undefined
 }
 
 export function updateReservation(
   db: Db,
   id: number,
-  o: { carId?: number; personId?: number; dateStart?: string; dateEnd?: string; note?: string | null },
+  o: { carId?: number; personId?: number; dateStart?: string; dateEnd?: string; startTime?: string | null; endTime?: string | null; note?: string | null },
 ): void {
   db.prepare(
     `UPDATE reservations SET
@@ -167,6 +175,8 @@ export function updateReservation(
        person_id = COALESCE(?, person_id),
        date_start = COALESCE(?, date_start),
        date_end = COALESCE(?, date_end),
+       start_time = CASE WHEN ? = 1 THEN ? ELSE start_time END,
+       end_time = CASE WHEN ? = 1 THEN ? ELSE end_time END,
        note = CASE WHEN ? = 1 THEN ? ELSE note END
      WHERE id = ?`,
   ).run(
@@ -174,6 +184,10 @@ export function updateReservation(
     o.personId ?? null,
     o.dateStart ?? null,
     o.dateEnd ?? null,
+    o.startTime !== undefined ? 1 : 0,
+    o.startTime ?? null,
+    o.endTime !== undefined ? 1 : 0,
+    o.endTime ?? null,
     o.note !== undefined ? 1 : 0,
     o.note ?? null,
     id,
@@ -186,11 +200,11 @@ export function deleteCar(db: Db, id: number): void {
 
 export function insertReservation(
   db: Db,
-  o: { carId: number; personId: number; dateStart: string; dateEnd: string; note: string | null },
+  o: { carId: number; personId: number; dateStart: string; dateEnd: string; startTime?: string | null; endTime?: string | null; note: string | null },
 ): number {
   const info = db.prepare(
-    'INSERT INTO reservations (car_id, person_id, date_start, date_end, note) VALUES (?, ?, ?, ?, ?)',
-  ).run(o.carId, o.personId, o.dateStart, o.dateEnd, o.note)
+    'INSERT INTO reservations (car_id, person_id, date_start, date_end, start_time, end_time, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).run(o.carId, o.personId, o.dateStart, o.dateEnd, o.startTime ?? null, o.endTime ?? null, o.note)
   return Number(info.lastInsertRowid)
 }
 

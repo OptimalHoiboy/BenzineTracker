@@ -13,14 +13,18 @@ interface ReservationFormProps {
   onSaved: () => void
 }
 
-/** Mirrors the TripForm layout: user books for themselves; admins can book for anyone. */
+/** Mirrors the TripForm layout. Times are optional: leave empty for a whole-day booking. */
 export function ReservationForm({ cars, onSaved }: ReservationFormProps) {
   const [carId, setCarId] = useState(String(cars[0]?.id ?? ''))
   const [start, setStart] = useState(new Date().toISOString().slice(0, 10))
   const [end, setEnd] = useState(new Date().toISOString().slice(0, 10))
+  const [startTime, setStartTime] = useState('')
+  const [endTime, setEndTime] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const sameDay = start === end
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -32,10 +36,14 @@ export function ReservationForm({ cars, onSaved }: ReservationFormProps) {
         car_id: Number(carId),
         date_start: start,
         date_end: end,
+        start_time: startTime || null,
+        end_time: endTime || null,
         note: note || null,
       })
       setMsg({ ok: true, text: 'Reservering opgeslagen.' })
       setNote('')
+      setStartTime('')
+      setEndTime('')
       onSaved()
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) })
@@ -77,11 +85,21 @@ export function ReservationForm({ cars, onSaved }: ReservationFormProps) {
             <Label>T/m</Label>
             <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} required />
           </div>
-          <div className="space-y-1.5">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1.5">
+              <Label>Van {sameDay ? '' : '(hele dag)'}</Label>
+              <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} disabled={!sameDay} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>T/m {sameDay ? '' : '(hele dag)'}</Label>
+              <Input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} disabled={!sameDay} />
+            </div>
+          </div>
+          <div className="space-y-1.5 md:col-span-2">
             <Label>Notitie</Label>
             <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="optioneel" />
           </div>
-          <div className="col-span-2 flex items-end md:col-span-4">
+          <div className="col-span-2 flex items-end md:col-span-2">
             <Button type="submit" className="w-full" disabled={busy || !carId}>
               {busy ? 'Bezig…' : 'Opslaan'}
             </Button>

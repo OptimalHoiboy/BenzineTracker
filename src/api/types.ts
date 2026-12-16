@@ -35,11 +35,13 @@ export interface Filling {
 export interface Reservation {
   id: number
   car_id: number
+  car_name: string
   person_id: number
   person_name: string
-  car_name: string
-  date_start: string
+  date_start: string   // 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM'
   date_end: string
+  start_time?: string | null  // 'HH:MM' or null
+  end_time?: string | null
   note: string | null
 }
 

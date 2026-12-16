@@ -212,7 +212,9 @@ export function Admin({ me }: { me: MeResponse }) {
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant="secondary" className="tabular-nums">
-                      {r.date_start.slice(0, 10)} → {r.date_end.slice(0, 10)}
+                      {r.start_time
+                        ? `${r.date_start.slice(0, 10)} ${r.start_time}${r.end_time ? `–${r.end_time}` : ''}`
+                        : `${r.date_start.slice(0, 10)} → ${r.date_end.slice(0, 10)}`}
                     </Badge>
                     <Button variant="outline" size="sm" onClick={() => setEditRes(r)}>
                       <Pencil className="h-3.5 w-3.5" /> Wijzig
@@ -375,6 +377,8 @@ function ReservationEditDialog({
 }) {
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
+  const [startTime, setStartTime] = useState('')
+  const [endTime, setEndTime] = useState('')
   const [carId, setCarId] = useState('')
   const [note, setNote] = useState('')
   const [err, setErr] = useState<string | null>(null)
@@ -383,11 +387,15 @@ function ReservationEditDialog({
     if (reservation) {
       setStart(reservation.date_start.slice(0, 10))
       setEnd(reservation.date_end.slice(0, 10))
+      setStartTime(reservation.start_time ?? '')
+      setEndTime(reservation.end_time ?? '')
       setCarId(String(reservation.car_id))
       setNote(reservation.note ?? '')
       setErr(null)
     }
   }, [reservation])
+
+  const sameDay = start === end
 
   const save = async () => {
     if (!reservation) return
@@ -396,6 +404,8 @@ function ReservationEditDialog({
         car_id: Number(carId),
         date_start: start,
         date_end: end,
+        start_time: startTime || null,
+        end_time: endTime || null,
         note: note || null,
       })
       onClose()
@@ -429,6 +439,16 @@ function ReservationEditDialog({
             <div className="space-y-1.5">
               <Label>T/m</Label>
               <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Van {sameDay ? '' : '(hele dag)'}</Label>
+              <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} disabled={!sameDay} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>T/m {sameDay ? '' : '(hele dag)'}</Label>
+              <Input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} disabled={!sameDay} />
             </div>
           </div>
           <div className="space-y-1.5">
