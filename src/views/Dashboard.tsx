@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '@/api/client'
 import type { Filling, MeResponse, Person, Trip } from '@/api/types'
 import { SaldoCard } from '@/components/app/SaldoCard'
 import { TripForm } from '@/components/app/TripForm'
 import { FillingForm } from '@/components/app/FillingForm'
+import { CarFilter, ALL_CARS } from '@/components/app/CarFilter'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { CarFront, Droplets } from 'lucide-react'
-import { personSaldo } from '@/lib/saldo'
+import { CarFront, Check, Droplets, Pencil, Trash2 } from 'lucide-react'
+import { averageCarSaldo, personCarSaldo, tripLiters } from '@/lib/saldo'
 import { usePinnedPersons } from '@/hooks/use-pinned'
 
 interface DashboardProps {
@@ -16,12 +18,25 @@ interface DashboardProps {
   onReload: () => void
 }
 
+const CAR_FILTER_KEY = '***'
+
 export function Dashboard({ me, onReload }: DashboardProps) {
   const [trips, setTrips] = useState<Trip[]>([])
   const [fillings, setFillings] = useState<Filling[]>([])
   const [persons, setPersons] = useState<Person[]>([])
   const [err, setErr] = useState<string | null>(null)
+  const [editingTripId, setEditingTripId] = useState<number | null>(null)
+  const [editKm, setEditKm] = useState<string>('')
+  const [editL100, setEditL100] = useState<string>('')
   const { isPinned, toggle } = usePinnedPersons()
+  const [carFilter, setCarFilter] = useState<string>(
+    () => localStorage.getItem(CAR_FILTER_KEY) ?? ALL_CARS,
+  )
+
+  const selectCarFilter = (v: string) => {
+    setCarFilter(v)
+    localStorage.setItem(CAR_FILTER_KEY, v)
+  }
 
   const load = useCallback(async () => {
     try {
@@ -42,12 +57,32 @@ export function Dashboard({ me, onReload }: DashboardProps) {
     load()
   }, [load])
 
+  // Filter data op geselecteerde auto ('all' = alle auto's)
+  const carIds = useMemo(() => me.cars.map((c) => c.id), [me.cars])
+  const filteredTrips = useMemo(
+    () => (carFilter === ALL_CARS ? trips : trips.filter((t) => String(t.car_id) === carFilter)),
+    [trips, carFilter],
+  )
+  const filteredFillings = useMemo(
+    () => (carFilter === ALL_CARS ? fillings : fillings.filter((f) => String(f.car_id) === carFilter)),
+    [fillings, carFilter],
+  )
+
+  // Saldo per kaart: bij 'all' = gemiddelde per auto; bij specifieke auto = dat autosaldo
+  const saldoFor = useCallback(
+    (personId: number): number => {
+      if (carFilter === ALL_CARS) return averageCarSaldo(trips, fillings, personId, carIds)
+      return personCarSaldo(filteredTrips, filteredFillings, personId, Number(carFilter))
+    },
+    [carFilter, trips, fillings, filteredTrips, filteredFillings, carIds],
+  )
+
   if (err) return <p className="text-sm text-destructive">{err}</p>
 
-  // Own card first (never pinnable — no duplicates), then pinned people
-  // (in pin order), then fill up with the most recent travellers — max 5.
+  // Own card first (never pinnable — no duplicates), then pinned people (in pin
+  // order), then fill up with the most recent travellers — max 5.
   const lastTripOf = (id: number) =>
-    trips.filter((t) => t.person_id === id).reduce((max, t) => (t.date > max ? t.date : max), '')
+    filteredTrips.filter((t) => t.person_id === id).reduce((max, t) => (t.date > max ? t.date : max), '')
   const pinnedPersons = persons.filter((p) => isPinned(p.id) && p.id !== me.person.id)
   const recentOthers = [...persons]
     .filter((p) => !isPinned(p.id) && p.id !== me.person.id)
@@ -55,17 +90,43 @@ export function Dashboard({ me, onReload }: DashboardProps) {
     .slice(0, Math.max(0, 4 - pinnedPersons.length))
   const shown = [me.person, ...pinnedPersons, ...recentOthers]
 
-  const myTrips = trips.filter((t) => t.person_id === me.person.id)
-  const myFillings = fillings.filter((f) => f.person_id === me.person.id)
+  const myTrips = filteredTrips.filter((t) => t.person_id === me.person.id)
+
+  const startEdit = (t: Trip) => {
+    setEditingTripId(t.id)
+    setEditKm(String(t.km))
+    setEditL100(t.l_100km_override != null ? String(t.l_100km_override) : '')
+  }
+
+  const saveEdit = async (id: number) => {
+    const km = Number(editKm)
+    const l100 = editL100.trim() === '' ? null : Number(editL100)
+    if (!Number.isFinite(km) || km <= 0) return
+    await api.patch(`/api/trips/${id}`, { km, l_100km_override: l100 })
+    setEditingTripId(null)
+    onReload()
+  }
+
+  const deleteTrip = async (id: number) => {
+    try {
+      await api.del(`/api/trips/${id}`)
+      load()
+      onReload()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
 
   return (
     <div className="grid gap-4">
+      <CarFilter cars={me.cars} selected={carFilter} onChange={selectCarFilter} />
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {shown.map((p) => (
           <SaldoCard
             key={p.id}
             name={p.id === me.person.id ? `${p.name} (jij)` : p.name}
-            liters={personSaldo(trips, fillings, p.id)}
+            liters={saldoFor(p.id)}
             highlight={p.id === me.person.id}
             pinned={p.id !== me.person.id && isPinned(p.id)}
             onPinToggle={p.id !== me.person.id ? () => toggle(p.id) : undefined}
@@ -73,12 +134,12 @@ export function Dashboard({ me, onReload }: DashboardProps) {
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
-        {shown.length >= 5
-          ? 'Maximaal 5 kaarten — pas je pins aan via het tabblad Mensen.'
-          : 'Meer personen op je dashboard? Pin ze via het tabblad Mensen.'}
+        {carFilter === ALL_CARS
+          ? 'Alle auto\u2019s: saldo is het gemiddelde per auto.'
+          : 'Saldo, ritten en kalender zijn gefilterd op de gekozen auto.'}
       </p>
 
-      <TripForm cars={me.cars} persons={persons} defaultPersonId={me.person.id} onSaved={onReload} />
+      <TripForm cars={me.cars} defaultCarId={carFilter === ALL_CARS ? '' : carFilter} onSaved={onReload} />
       <FillingForm cars={me.cars} me={me} onSaved={onReload} />
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -97,6 +158,7 @@ export function Dashboard({ me, onReload }: DashboardProps) {
                   <TableHead>Auto</TableHead>
                   <TableHead className="text-right">KM</TableHead>
                   <TableHead className="text-right">L/100km</TableHead>
+                  <TableHead className="w-20" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -104,19 +166,46 @@ export function Dashboard({ me, onReload }: DashboardProps) {
                   <TableRow key={t.id}>
                     <TableCell className="tabular-nums">{t.date.slice(0, 10)}</TableCell>
                     <TableCell>{t.car_name}</TableCell>
-                    <TableCell className="text-right tabular-nums">{t.km}</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {t.l_100km_override != null ? (
+                      {editingTripId === t.id ? (
+                        <input type="number" value={editKm} onChange={(e) => setEditKm(e.target.value)} className="w-20 rounded border bg-background px-1 py-0.5 text-right text-sm" />
+                      ) : t.km}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {editingTripId === t.id ? (
+                        <input type="number" step="0.1" value={editL100} onChange={(e) => setEditL100(e.target.value)} placeholder={t.avg_l_100km.toFixed(1)} className="w-20 rounded border bg-background px-1 py-0.5 text-right text-sm" />
+                      ) : t.l_100km_override != null ? (
                         <Badge variant="secondary">{t.l_100km_override}</Badge>
                       ) : (
                         t.avg_l_100km.toFixed(1)
                       )}
                     </TableCell>
+                    <TableCell>
+                      <div className="flex justify-end gap-1">
+                        {editingTripId === t.id ? (
+                          <Button variant="ghost" size="icon" title="Opslaan" onClick={() => saveEdit(t.id)}>
+                            <Check className="h-3.5 w-3.5 text-green-600" />
+                          </Button>
+                        ) : (
+                          <Button variant="ghost" size="icon" title="Bewerk rit (binnen 1 uur)" onClick={() => startEdit(t)}>
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Verwijder rit (binnen 1 uur)"
+                          onClick={() => deleteTrip(t.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
                 {myTrips.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
+                    <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
                       Nog geen ritten.
                     </TableCell>
                   </TableRow>
@@ -129,7 +218,7 @@ export function Dashboard({ me, onReload }: DashboardProps) {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Droplets className="h-4 w-4 text-primary" />
+              <Droplets className="h-4 w-4 text-sky-600 dark:text-sky-400" />
               Jouw laatste tankbeurten
             </CardTitle>
           </CardHeader>
@@ -143,16 +232,17 @@ export function Dashboard({ me, onReload }: DashboardProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {myFillings.slice(0, 10).map((f) => (
-                  <TableRow key={f.id}>
-                    <TableCell className="tabular-nums">{f.date.slice(0, 10)}</TableCell>
-                    <TableCell>{f.car_name}</TableCell>
-                    <TableCell className="text-right font-medium tabular-nums text-primary">
-                      +{f.liters.toFixed(1)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {myFillings.length === 0 && (
+                {filteredFillings
+                  .filter((f) => f.person_id === me.person.id)
+                  .slice(0, 10)
+                  .map((f) => (
+                    <TableRow key={f.id}>
+                      <TableCell className="tabular-nums">{f.date.slice(0, 10)}</TableCell>
+                      <TableCell>{f.car_name}</TableCell>
+                      <TableCell className="text-right tabular-nums">{f.liters.toFixed(2)}</TableCell>
+                    </TableRow>
+                  ))}
+                {filteredFillings.filter((f) => f.person_id === me.person.id).length === 0 && (
                   <TableRow>
                     <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
                       Nog geen tankbeurten.

@@ -11,16 +11,13 @@ const LAST_CAR_KEY = '***'
 
 interface TripFormProps {
   cars: Car[]
-  persons: { id: number; name: string }[]
-  defaultPersonId: number
+  defaultCarId: string
   onSaved: () => void
 }
 
-export function TripForm({ cars, persons, defaultPersonId, onSaved }: TripFormProps) {
-  const [personId, setPersonId] = useState<number>(defaultPersonId)
-  const [carId, setCarId] = useState<string>(
-    String(Number(localStorage.getItem(LAST_CAR_KEY)) || cars[0]?.id || ''),
-  )
+/** Rit-formulier: geen "wie"-veld (altijd ingelogde persoon), datum default vandaag. */
+export function TripForm({ cars, defaultCarId, onSaved }: TripFormProps) {
+  const [carId, setCarId] = useState<string>(defaultCarId || String(cars[0]?.id ?? ''))
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [km, setKm] = useState('')
   const [override, setOverride] = useState('')
@@ -42,7 +39,6 @@ export function TripForm({ cars, persons, defaultPersonId, onSaved }: TripFormPr
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          person_id: personId,
           car_id: Number(carId),
           date,
           km: Number(km),
@@ -50,8 +46,7 @@ export function TripForm({ cars, persons, defaultPersonId, onSaved }: TripFormPr
         }),
       })
       if (!res.ok) throw new Error((await res.json()).error || String(res.status))
-      const data = await res.json()
-      setMsg({ ok: true, text: `Rit opgeslagen — saldo nu ${data.saldo_liters.toFixed(2)} L` })
+      setMsg({ ok: true, text: 'Rit opgeslagen' })
       setKm('')
       setOverride('')
       onSaved()
@@ -73,22 +68,7 @@ export function TripForm({ cars, persons, defaultPersonId, onSaved }: TripFormPr
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-6">
-          <div className="space-y-1.5">
-            <Label htmlFor="tf-person">Wie</Label>
-            <Select value={String(personId)} onValueChange={(v) => setPersonId(Number(v))}>
-              <SelectTrigger id="tf-person">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {persons.map((p) => (
-                  <SelectItem key={p.id} value={String(p.id)}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-5">
           <div className="space-y-1.5">
             <Label>Auto</Label>
             <Select value={carId} onValueChange={selectCar}>

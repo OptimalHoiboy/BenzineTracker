@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import { api } from '@/api/client'
 import type { Filling, MeResponse, Person, Trip } from '@/api/types'
 import { copyText } from '@/lib/clipboard'
-import { personSaldo, tripLiters } from '@/lib/saldo'
+import { averageCarSaldo, personCarSaldo, personSaldo, tripLiters } from '@/lib/saldo'
+import { CarFilter, ALL_CARS } from '@/components/app/CarFilter'
 import { usePinnedPersons } from '@/hooks/use-pinned'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,15 +28,17 @@ export interface PersonSummary {
   trips: number
 }
 
-export function buildSummaries(persons: Person[], trips: Trip[], fillings: Filling[]): PersonSummary[] {
+export function buildSummaries(persons: Person[], trips: Trip[], fillings: Filling[], carFilter: string, carIds: number[]): PersonSummary[] {
   return persons.map((p) => {
-    const pTrips = trips.filter((t) => t.person_id === p.id)
+    const pTrips = carFilter === ALL_CARS ? trips.filter((t) => t.person_id === p.id) : trips.filter((t) => t.person_id === p.id && String(t.car_id) === carFilter)
     const liters = pTrips.reduce((s, t) => s + tripLiters(t), 0)
     const km = pTrips.reduce((s, t) => s + t.km, 0)
     const last = pTrips.length > 0 ? pTrips.map((t) => t.date).sort().pop() ?? null : null
     return {
       person: p,
-      saldo: personSaldo(trips, fillings, p.id),
+      saldo: carFilter === ALL_CARS
+        ? averageCarSaldo(trips, fillings, p.id, carIds)
+        : personCarSaldo(trips, fillings, p.id, Number(carFilter)),
       avg_consumption: km > 0 ? (liters / km) * 100 : null,
       last_trip: last,
       trips: pTrips.length,
@@ -47,6 +50,8 @@ export function People({ me }: Props) {
   const [summaries, setSummaries] = useState<PersonSummary[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const { isPinned, toggle } = usePinnedPersons()
+  const [carFilter, setCarFilter] = useState<string>(() => localStorage.getItem('bt.carFilter') ?? ALL_CARS)
+  const carIds = me.cars.map((c) => c.id)
   const [qrDialog, setQrDialog] = useState<{ name: string; url: string } | null>(null)
   const [copied, setCopied] = useState(false)
   // Actieve QR-tokens per persoon (null/ontbreekt = geen actieve QR)
@@ -59,7 +64,7 @@ export function People({ me }: Props) {
         api.get<Trip[]>('/api/trips?limit=1000'),
         api.get<Filling[]>('/api/fillings?limit=1000'),
       ])
-      setSummaries(buildSummaries(persons, trips, fillings))
+      setSummaries(buildSummaries(persons, trips, fillings, carFilter, carIds))
       if (me.person.is_admin) {
         // Token-status ophalen zodat Maak/Show/Intrekken direct de juiste state hebben.
         const tokens = await Promise.all(
@@ -70,7 +75,7 @@ export function People({ me }: Props) {
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     }
-  }, [me.person.is_admin])
+  }, [me.person.is_admin, carFilter])
 
   useEffect(() => {
     load()
@@ -140,8 +145,14 @@ export function People({ me }: Props) {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  const selectCarFilter = (v: string) => {
+    setCarFilter(v)
+    localStorage.setItem('bt.carFilter', v)
+  }
+
   return (
     <div className="grid gap-4">
+      <CarFilter cars={me.cars} selected={carFilter} onChange={selectCarFilter} />
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">

@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { api } from '@/api/client'
+import { CarFilter, ALL_CARS } from '@/components/app/CarFilter'
 import type { MeResponse, Person, Trip } from '@/api/types'
 import { ReservationForm } from '@/components/app/ReservationForm'
 import { Button } from '@/components/ui/button'
@@ -38,6 +39,12 @@ interface CalendarProps {
   me: MeResponse
 }
 
+const CAR_FILTER_KEY = '***'
+function carFilterParam(v: string | null): string {
+  if (!v || v === ALL_CARS) return ''
+  return `&car_id=${v}`
+}
+
 export function Calendar({ me }: CalendarProps) {
   const [view, setView] = useState<CalView>(() => (localStorage.getItem(VIEW_KEY) === 'month' ? 'month' : 'week'))
   const [anchor, setAnchor] = useState<Date>(new Date())
@@ -45,6 +52,7 @@ export function Calendar({ me }: CalendarProps) {
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [persons, setPersons] = useState<Person[]>([])
   const [err, setErr] = useState<string | null>(null)
+  const [carFilter, setCarFilter] = useState<string>(() => localStorage.getItem('bt.carFilter') ?? ALL_CARS)
   const [editRes, setEditRes] = useState<Reservation | null>(null)
   const isAdmin = me.person.is_admin
 
@@ -56,7 +64,7 @@ export function Calendar({ me }: CalendarProps) {
   const load = useCallback(async () => {
     try {
       const [t, r, p] = await Promise.all([
-        api.get<Trip[]>('/api/trips?limit=1000'),
+        api.get<Trip[]>(`/api/trips?limit=1000${carFilterParam(carFilter)}`),
         api.get<Reservation[]>('/api/reservations'),
         api.get<Person[]>('/api/persons'),
       ])
@@ -66,7 +74,7 @@ export function Calendar({ me }: CalendarProps) {
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     }
-  }, [])
+  }, [carFilter])
 
   useEffect(() => {
     load()
@@ -99,8 +107,14 @@ export function Calendar({ me }: CalendarProps) {
   // Only upcoming reservations (today or later) are useful here.
   const upcoming = reservations.filter((r) => r.date_end.slice(0, 10) >= todayIso)
 
+  const selectCarFilter = (v: string) => {
+    setCarFilter(v)
+    localStorage.setItem('bt.carFilter', v)
+  }
+
   return (
     <div className="grid gap-4">
+      <CarFilter cars={me.cars} selected={carFilter} onChange={selectCarFilter} />
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-semibold capitalize">{title}</h2>
