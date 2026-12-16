@@ -50,6 +50,12 @@ export interface ReservationRow {
   car_name?: string
 }
 
+/** Full reservation row as returned by listReservations (joined names included). */
+export interface ReservationView extends ReservationRow {
+  person_name: string
+  car_name: string
+}
+
 export interface AuditRow {
   id: number
   at: string

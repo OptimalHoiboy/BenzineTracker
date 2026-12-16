@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/api/client'
-import type { AuditEntry, MeResponse, Person } from '@/api/types'
+import type { AuditEntry, Car, MeResponse, Person, Reservation } from '@/api/types'
+import { copyText } from '@/lib/clipboard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   Dialog,
   DialogContent,
@@ -11,22 +15,30 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Download, QrCode, ShieldCheck, ShieldOff } from 'lucide-react'
+import { CarFront, Download, Pencil, QrCode, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react'
 
 export function Admin({ me }: { me: MeResponse }) {
   const [persons, setPersons] = useState<Person[]>([])
+  const [cars, setCars] = useState<Car[]>([])
+  const [reservations, setReservations] = useState<Reservation[]>([])
   const [audit, setAudit] = useState<AuditEntry[]>([])
   const [err, setErr] = useState<string | null>(null)
-  const [tokenDialog, setTokenDialog] = useState<{ name: string; url: string } | null>(null)
+  const [qrDialog, setQrDialog] = useState<{ name: string; url: string } | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [editCar, setEditCar] = useState<{ id: number | null; name: string; avg: string } | null>(null)
+  const [editRes, setEditRes] = useState<Reservation | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const [p, a] = await Promise.all([
+      const [p, c, r, a] = await Promise.all([
         api.get<Person[]>('/api/persons'),
+        api.get<Car[]>('/api/cars'),
+        api.get<Reservation[]>('/api/reservations'),
         api.get<AuditEntry[]>('/api/admin/audit?limit=50'),
       ])
       setPersons(p)
+      setCars(c)
+      setReservations(r)
       setAudit(a)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
@@ -54,10 +66,42 @@ export function Admin({ me }: { me: MeResponse }) {
   const regenToken = async (p: Person) => {
     try {
       const res = await api.post<{ qr_url: string }>(`/api/admin/persons/${p.id}/token`)
-      setTokenDialog({ name: p.name, url: `${window.location.origin}${res.qr_url}` })
+      setQrDialog({ name: p.name, url: `${window.location.origin}${res.qr_url}` })
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     }
+  }
+
+  const saveCar = async () => {
+    if (!editCar) return
+    try {
+      if (editCar.id === null) {
+        await api.post('/api/cars', { name: editCar.name, avg_l_100km: Number(editCar.avg) })
+      } else {
+        await api.patch(`/api/cars/${editCar.id}`, { name: editCar.name, avg_l_100km: Number(editCar.avg) })
+      }
+      setEditCar(null)
+      load()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const deleteCar = async (c: Car) => {
+    if (!window.confirm(`Auto "${c.name}" verwijderen?`)) return
+    try {
+      await api.del(`/api/cars/${c.id}`)
+      load()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const copyUrl = async () => {
+    if (!qrDialog) return
+    const ok = await copyText(qrDialog.url)
+    setCopied(ok)
+    setTimeout(() => setCopied(false), 2000)
   }
 
   return (
@@ -80,11 +124,7 @@ export function Admin({ me }: { me: MeResponse }) {
                 <TableRow key={p.id}>
                   <TableCell className="font-medium">{p.name}</TableCell>
                   <TableCell>
-                    {p.is_admin ? (
-                      <Badge>admin</Badge>
-                    ) : (
-                      <Badge variant="secondary">gebruiker</Badge>
-                    )}
+                    {p.is_admin ? <Badge>admin</Badge> : <Badge variant="secondary">gebruiker</Badge>}
                   </TableCell>
                   <TableCell className="space-x-2 text-right">
                     <Button variant="outline" size="sm" onClick={() => toggleAdmin(p)}>
@@ -102,6 +142,100 @@ export function Admin({ me }: { me: MeResponse }) {
               ))}
             </TableBody>
           </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <CarFront className="h-4 w-4 text-primary" /> Auto's
+          </CardTitle>
+          <Button size="sm" variant="outline" onClick={() => setEditCar({ id: null, name: '', avg: '7' })}>
+            Auto toevoegen
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Naam</TableHead>
+                <TableHead className="text-right">Gem. verbruik</TableHead>
+                <TableHead className="text-right">Acties</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {cars.map((c) => (
+                <TableRow key={c.id}>
+                  <TableCell className="font-medium">{c.name}</TableCell>
+                  <TableCell className="text-right tabular-nums">{c.avg_l_100km.toFixed(1)} L/100km</TableCell>
+                  <TableCell className="space-x-2 text-right">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEditCar({ id: c.id, name: c.name, avg: String(c.avg_l_100km) })}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Wijzig
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => deleteCar(c)}>
+                      <Trash2 className="h-3.5 w-3.5" /> Verwijder
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+              {cars.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
+                    Nog geen auto's.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Reserveringen (van wie dan ook)</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {reservations.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Geen reserveringen.</p>
+          ) : (
+            <div className="grid gap-2">
+              {reservations.map((r) => (
+                <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+                  <div>
+                    <span className="font-medium">{r.car_name}</span>
+                    <span className="text-muted-foreground"> · {r.person_name}</span>
+                    {r.note && <span className="text-muted-foreground"> · {r.note}</span>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="secondary" className="tabular-nums">
+                      {r.date_start.slice(0, 10)} → {r.date_end.slice(0, 10)}
+                    </Badge>
+                    <Button variant="outline" size="sm" onClick={() => setEditRes(r)}>
+                      <Pencil className="h-3.5 w-3.5" /> Wijzig
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={async () => {
+                        try {
+                          await api.del(`/api/reservations/${r.id}`)
+                          load()
+                        } catch (e) {
+                          setErr(e instanceof Error ? e.message : String(e))
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -151,20 +285,159 @@ export function Admin({ me }: { me: MeResponse }) {
         </Button>
       </div>
 
-      <Dialog open={tokenDialog !== null} onOpenChange={(o) => !o && setTokenDialog(null)}>
+      {/* QR dialog — full QR image + working copy */}
+      <Dialog open={qrDialog !== null} onOpenChange={(o) => !o && setQrDialog(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Nieuwe QR-link</DialogTitle>
+            <DialogTitle>QR-code van {qrDialog?.name}</DialogTitle>
             <DialogDescription>
-              Deze link geldt alleen voor {tokenDialog?.name}. De oude link is komen te vervallen.
+              Bij opnieuw genereren komt de oude link te vervallen.
             </DialogDescription>
           </DialogHeader>
-          <code className="block break-all rounded-lg bg-muted p-3 text-xs">{tokenDialog?.url}</code>
-          <Button onClick={() => tokenDialog && navigator.clipboard.writeText(tokenDialog.url)}>
-            Kopiëren
-          </Button>
+          <QrImage url={qrDialog?.url ?? ''} />
+          <div className="flex gap-2">
+            <Input readOnly value={qrDialog?.url ?? ''} className="text-xs" onFocus={(e) => e.target.select()} />
+            <Button size="sm" variant="outline" onClick={copyUrl}>
+              {copied ? 'Gekopieerd!' : 'Kopieer'}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
+
+      {/* Car add/edit dialog */}
+      <Dialog open={editCar !== null} onOpenChange={(o) => !o && setEditCar(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editCar?.id === null ? 'Auto toevoegen' : 'Auto wijzigen'}</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="space-y-1.5">
+              <Label>Naam</Label>
+              <Input value={editCar?.name ?? ''} onChange={(e) => setEditCar((c) => c && { ...c, name: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Gemiddeld verbruik (L/100km)</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.1"
+                value={editCar?.avg ?? ''}
+                onChange={(e) => setEditCar((c) => c && { ...c, avg: e.target.value })}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setEditCar(null)}>Annuleer</Button>
+              <Button onClick={saveCar} disabled={!editCar?.name || !(Number(editCar?.avg) > 0)}>Opslaan</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reservation edit (admin: anyone's) */}
+      <ReservationEditDialog reservation={editRes} cars={cars} onClose={() => setEditRes(null)} onSaved={load} />
     </div>
+  )
+}
+
+function QrImage({ url }: { url: string }) {
+  const [dataUrl, setDataUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!url) return
+    import('qrcode')
+      .then((QRCode) => QRCode.toDataURL(url, { width: 512, margin: 2 }))
+      .then((d: string) => setDataUrl(d))
+      .catch(() => setDataUrl(null))
+  }, [url])
+  if (!dataUrl) {
+    return (
+      <div className="mx-auto flex h-56 w-56 items-center justify-center rounded bg-muted text-sm text-muted-foreground">
+        Genereren…
+      </div>
+    )
+  }
+  return <img src={dataUrl} alt="QR-code" className="mx-auto h-56 w-56 rounded" />
+}
+
+function ReservationEditDialog({
+  reservation,
+  cars,
+  onClose,
+  onSaved,
+}: {
+  reservation: Reservation | null
+  cars: Car[]
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
+  const [carId, setCarId] = useState('')
+  const [note, setNote] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (reservation) {
+      setStart(reservation.date_start.slice(0, 10))
+      setEnd(reservation.date_end.slice(0, 10))
+      setCarId(String(reservation.car_id))
+      setNote(reservation.note ?? '')
+      setErr(null)
+    }
+  }, [reservation])
+
+  const save = async () => {
+    if (!reservation) return
+    try {
+      await api.patch(`/api/reservations/${reservation.id}`, {
+        car_id: Number(carId),
+        date_start: start,
+        date_end: end,
+        note: note || null,
+      })
+      onClose()
+      onSaved()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  return (
+    <Dialog open={reservation !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Reservering wijzigen</DialogTitle>
+          {reservation && (
+            <DialogDescription>
+              {reservation.car_name} · {reservation.person_name}
+            </DialogDescription>
+          )}
+        </DialogHeader>
+        <div className="grid gap-3">
+          <div className="space-y-1.5">
+            <Label>Auto</Label>
+            <Input value={cars.find((c) => String(c.id) === carId)?.name ?? ''} readOnly disabled />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Vanaf</Label>
+              <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>T/m</Label>
+              <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Notitie</Label>
+            <Input value={note} onChange={(e) => setNote(e.target.value)} />
+          </div>
+          {err && <p className="text-sm text-destructive">{err}</p>}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={onClose}>Annuleer</Button>
+            <Button onClick={save}>Opslaan</Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }

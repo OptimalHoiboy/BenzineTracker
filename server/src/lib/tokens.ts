@@ -24,6 +24,11 @@ export function regenerateToken(db: Db, personId: number, actor: string | null):
   return token
 }
 
+export function revokeToken(db: Db, personId: number, actor: string | null): void {
+  deleteTokensFor(db, personId)
+  audit(db, actor, 'token.revoked', `person_id=${personId}`)
+}
+
 export function personByToken(db: Db, token: string): PersonRow | null {
   return getPersonByToken(db, token) ?? null
 }

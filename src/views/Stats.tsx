@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import type { Car, Trip } from '@/api/types'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { BarChart3, PieChart } from 'lucide-react'
+import { BarChart3, CarFront, PieChart } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const BAR_COLORS = ['bg-primary', 'bg-amber-500']
 
-export function Charts() {
+export function Stats() {
   const [data, setData] = useState<{ trips: Trip[]; cars: Car[] } | null>(null)
   const [err, setErr] = useState<string | null>(null)
 
@@ -41,6 +41,24 @@ export function Charts() {
 
   return (
     <div className="grid gap-4">
+      {/* Car averages — moved here from the dashboard */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {cars.map((c) => (
+          <Card key={c.id}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">{c.name}</CardTitle>
+              <CarFront className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-xl font-bold tabular-nums">
+                {c.avg_l_100km.toFixed(1)} <span className="text-sm font-medium text-muted-foreground">L/100km</span>
+              </div>
+              <p className="text-xs text-muted-foreground">gemiddeld verbruik</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">

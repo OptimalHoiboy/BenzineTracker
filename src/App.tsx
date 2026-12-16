@@ -5,15 +5,17 @@ import { useMe } from '@/hooks/use-me'
 import { cn } from '@/lib/utils'
 import { Dashboard } from '@/views/Dashboard'
 import { Calendar } from '@/views/Calendar'
-import { Charts } from '@/views/Charts'
+import { Stats } from '@/views/Stats'
+import { People } from '@/views/People'
 import { Admin } from '@/views/Admin'
 import { QrPage } from '@/views/QrPage'
 import { Login } from '@/views/Login'
 
 const NAV = [
   { to: '/', label: 'Dashboard', end: true },
+  { to: '/mensen', label: 'Mensen', end: false },
   { to: '/kalender', label: 'Kalender', end: false },
-  { to: '/grafiek', label: 'Grafiek', end: false },
+  { to: '/stats', label: 'Stats', end: false },
 ]
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -89,8 +91,9 @@ export default function App() {
         <Routes location={location}>
           <Route path="/qr/:token" element={<QrPage />} />
           <Route path="/" element={<Dashboard me={me} onReload={reload} />} />
+          <Route path="/mensen" element={<People me={me} />} />
           <Route path="/kalender" element={<Calendar />} />
-          <Route path="/grafiek" element={<Charts />} />
+          <Route path="/stats" element={<Stats />} />
           <Route path="/beheer" element={me.person.is_admin ? <Admin me={me} /> : <Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

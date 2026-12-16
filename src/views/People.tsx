@@ -1,0 +1,284 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '@/api/client'
+import type { Filling, MeResponse, Person, Trip } from '@/api/types'
+import { copyText } from '@/lib/clipboard'
+import { personSaldo, tripLiters } from '@/lib/saldo'
+import { usePinnedPersons } from '@/hooks/use-pinned'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Pin, PinOff, QrCode, ShieldCheck, ShieldOff, Trash2, Users } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+interface Props {
+  me: MeResponse
+}
+
+/** Per-person summary used on this page and to fill the dashboard pins. */
+export interface PersonSummary {
+  person: Person
+  saldo: number
+  avg_consumption: number | null
+  last_trip: string | null
+  trips: number
+}
+
+export function buildSummaries(persons: Person[], trips: Trip[], fillings: Filling[]): PersonSummary[] {
+  return persons.map((p) => {
+    const pTrips = trips.filter((t) => t.person_id === p.id)
+    const liters = pTrips.reduce((s, t) => s + tripLiters(t), 0)
+    const km = pTrips.reduce((s, t) => s + t.km, 0)
+    const last = pTrips.length > 0 ? pTrips.map((t) => t.date).sort().pop() ?? null : null
+    return {
+      person: p,
+      saldo: personSaldo(trips, fillings, p.id),
+      avg_consumption: km > 0 ? (liters / km) * 100 : null,
+      last_trip: last,
+      trips: pTrips.length,
+    }
+  })
+}
+
+export function People({ me }: Props) {
+  const [summaries, setSummaries] = useState<PersonSummary[] | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const { isPinned, toggle } = usePinnedPersons()
+  const [qrDialog, setQrDialog] = useState<{ name: string; url: string } | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      const [persons, trips, fillings] = await Promise.all([
+        api.get<Person[]>('/api/persons'),
+        api.get<Trip[]>('/api/trips?limit=1000'),
+        api.get<Filling[]>('/api/fillings?limit=1000'),
+      ])
+      setSummaries(buildSummaries(persons, trips, fillings))
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  if (err) return <p className="text-sm text-destructive">{err}</p>
+  if (!summaries) return <p className="text-sm text-muted-foreground">Laden…</p>
+
+  const isAdmin = me.person.is_admin
+
+  const toggleAdmin = async (p: Person) => {
+    try {
+      await api.patch(`/api/persons/${p.id}`, { is_admin: !p.is_admin })
+      await load()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const openQr = async (p: Person) => {
+    try {
+      const res = await api.get<{ token: string | null }>(`/api/admin/persons/${p.id}/token`)
+      if (!res.token) {
+        // No token yet (or revoked): generate one on demand.
+        const fresh = await api.post<{ qr_url: string }>(`/api/admin/persons/${p.id}/token`)
+        setQrDialog({ name: p.name, url: `${window.location.origin}${fresh.qr_url}` })
+        return
+      }
+      setQrDialog({ name: p.name, url: `${window.location.origin}/qr/${res.token}` })
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const revokeQr = async (p: Person) => {
+    try {
+      await api.del(`/api/admin/persons/${p.id}/token`)
+      setQrDialog(null)
+      setErr(null)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const copyUrl = async () => {
+    if (!qrDialog) return
+    const ok = await copyText(qrDialog.url)
+    setCopied(ok)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  return (
+    <div className="grid gap-4">
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Users className="h-4 w-4 text-primary" />
+            Gebruikers
+            <span className="text-xs font-normal text-muted-foreground">
+              pin max. 5 → verschijnen op je dashboard
+            </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Naam</TableHead>
+                <TableHead className="text-right">Saldo</TableHead>
+                <TableHead className="text-right">Gem. verbruik</TableHead>
+                <TableHead className="text-right">Ritten</TableHead>
+                <TableHead>Laatste rit</TableHead>
+                <TableHead className="text-right">Acties</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {summaries.map((s) => (
+                <TableRow key={s.person.id}>
+                  <TableCell className="font-medium">
+                    {s.person.name}
+                    {s.person.id === me.person.id && (
+                      <Badge variant="outline" className="ml-2">jij</Badge>
+                    )}
+                  </TableCell>
+                  <TableCell
+                    className={cn(
+                      'text-right font-medium tabular-nums',
+                      s.saldo < 0 ? 'text-destructive' : 'text-primary',
+                    )}
+                  >
+                    {s.saldo >= 0 ? '+' : ''}
+                    {s.saldo.toFixed(2)} L
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums text-muted-foreground">
+                    {s.avg_consumption != null ? `${s.avg_consumption.toFixed(1)} L/100km` : '—'}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums text-muted-foreground">{s.trips}</TableCell>
+                  <TableCell className="tabular-nums text-muted-foreground">
+                    {s.last_trip ? s.last_trip.slice(0, 10) : '—'}
+                  </TableCell>
+                  <TableCell className="space-x-1 text-right">
+                    <Button
+                      variant={isPinned(s.person.id) ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => toggle(s.person.id)}
+                      title={isPinned(s.person.id) ? 'Verwijder pin' : 'Pin op dashboard'}
+                    >
+                      {isPinned(s.person.id) ? (
+                        <><PinOff className="h-3.5 w-3.5" /> Gepind</>
+                      ) : (
+                        <><Pin className="h-3.5 w-3.5" /> Pin</>
+                      )}
+                    </Button>
+                    {isAdmin && (
+                      <>
+                        <Button variant="outline" size="sm" onClick={() => toggleAdmin(s.person)}>
+                          {s.person.is_admin ? (
+                            <><ShieldOff className="h-3.5 w-3.5" /> Maken</>
+                          ) : (
+                            <><ShieldCheck className="h-3.5 w-3.5" /> Admin</>
+                          )}
+                        </Button>
+                        <Button variant="secondary" size="sm" onClick={() => openQr(s.person)}>
+                          <QrCode className="h-3.5 w-3.5" /> QR
+                        </Button>
+                      </>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      {qrDialog && (
+        <QrDialog
+          title={`QR-code van ${qrDialog.name}`}
+          url={qrDialog.url}
+          copied={copied}
+          onCopy={copyUrl}
+          onRevoke={() => {
+            const p = summaries.find((s) => s.person.name === qrDialog.name)
+            if (p) revokeQr(p.person)
+          }}
+          onClose={() => setQrDialog(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+interface QrDialogProps {
+  title: string
+  url: string
+  copied: boolean
+  onCopy: () => void
+  onRevoke: () => void
+  onClose: () => void
+}
+
+function QrDialog({ title, url, copied, onCopy, onRevoke, onClose }: QrDialogProps) {
+  const [dataUrl, setDataUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    let objectUrl: string | null = null
+    import('qrcode')
+      .then((QRCode) => QRCode.toDataURL(url, { width: 512, margin: 2 }))
+      .then((d: string) => setDataUrl(d))
+      .catch(() => setDataUrl(null))
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [url])
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      onClick={onClose}
+      role="presentation"
+    >
+      <div
+        className="grid w-full max-w-sm gap-4 rounded-lg border bg-background p-6 shadow-lg"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <h2 className="text-base font-semibold">{title}</h2>
+        {dataUrl ? (
+          <img src={dataUrl} alt={`QR-code voor ${title}`} className="mx-auto h-56 w-56 rounded" />
+        ) : (
+          <div className="mx-auto flex h-56 w-56 items-center justify-center rounded bg-muted text-sm text-muted-foreground">
+            Genereren…
+          </div>
+        )}
+        <div className="grid gap-2">
+          <Label className="text-xs text-muted-foreground">Link</Label>
+          <div className="flex gap-2">
+            <Input readOnly value={url} className="text-xs" onFocus={(e) => e.target.select()} />
+            <Button size="sm" variant="outline" onClick={onCopy}>
+              {copied ? 'Gekopieerd!' : 'Kopieer'}
+            </Button>
+          </div>
+          <div className="flex gap-2">
+            {dataUrl && (
+              <Button size="sm" variant="outline" asChild>
+                <a href={dataUrl} download="qr-code.png">
+                  Download PNG
+                </a>
+              </Button>
+            )}
+            <Button size="sm" variant="destructive" onClick={onRevoke}>
+              <Trash2 className="h-3.5 w-3.5" /> QR intrekken
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

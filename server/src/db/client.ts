@@ -147,8 +147,41 @@ export function listReservations(db: Db): unknown[] {
   `).all()
 }
 
-export function getReservation(db: Db, id: number): { id: number; person_id: number } | undefined {
-  return db.prepare('SELECT id, person_id FROM reservations WHERE id = ?').get(id) as { id: number; person_id: number } | undefined
+export function getReservation(
+  db: Db,
+  id: number,
+): { id: number; person_id: number; car_id: number; date_start: string; date_end: string; note: string | null } | undefined {
+  return db
+    .prepare('SELECT id, person_id, car_id, date_start, date_end, note FROM reservations WHERE id = ?')
+    .get(id) as { id: number; person_id: number; car_id: number; date_start: string; date_end: string; note: string | null } | undefined
+}
+
+export function updateReservation(
+  db: Db,
+  id: number,
+  o: { carId?: number; personId?: number; dateStart?: string; dateEnd?: string; note?: string | null },
+): void {
+  db.prepare(
+    `UPDATE reservations SET
+       car_id = COALESCE(?, car_id),
+       person_id = COALESCE(?, person_id),
+       date_start = COALESCE(?, date_start),
+       date_end = COALESCE(?, date_end),
+       note = CASE WHEN ? = 1 THEN ? ELSE note END
+     WHERE id = ?`,
+  ).run(
+    o.carId ?? null,
+    o.personId ?? null,
+    o.dateStart ?? null,
+    o.dateEnd ?? null,
+    o.note !== undefined ? 1 : 0,
+    o.note ?? null,
+    id,
+  )
+}
+
+export function deleteCar(db: Db, id: number): void {
+  db.prepare('DELETE FROM cars WHERE id = ?').run(id)
 }
 
 export function insertReservation(

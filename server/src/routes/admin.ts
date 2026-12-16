@@ -1,7 +1,7 @@
 import type { Express } from 'express'
 import type { Db } from '../db/client.ts'
-import { getPerson, listAudit } from '../db/client.ts'
-import { regenerateToken } from '../lib/tokens.ts'
+import { getPerson, listAudit, getTokenRow } from '../db/client.ts'
+import { regenerateToken, revokeToken } from '../lib/tokens.ts'
 import { toCsv } from '../lib/csv.ts'
 import { saldoForPerson } from '../lib/saldo.ts'
 import { listTrips, listFillings } from '../db/client.ts'
@@ -15,11 +15,28 @@ export function registerAdmin(app: Express, db: Db): void {
     res.json(listAudit(db, limit))
   })
 
+  // Current QR token for a person (null when revoked / never generated).
+  app.get('/api/admin/persons/:id/token', requireAuth, requireAdmin, (req, res) => {
+    const row = getPerson(db, posInt(req.params.id, 'id'))
+    if (!row) throw notFound('person not found')
+    const tokenRow = getTokenRow(db, row.id)
+    res.json({ person_id: row.id, token: tokenRow?.token ?? null, qr_url: tokenRow ? `/qr/${tokenRow.token}` : null })
+  })
+
+  // Generate (or regenerate) a QR token — old token is invalidated.
   app.post('/api/admin/persons/:id/token', requireAuth, requireAdmin, (req, res) => {
     const row = getPerson(db, posInt(req.params.id, 'id'))
     if (!row) throw notFound('person not found')
     const token = regenerateToken(db, row.id, req.person!.name)
     res.json({ person_id: row.id, token, qr_url: `/qr/${token}` })
+  })
+
+  // Revoke a person's QR token entirely (no valid QR anymore).
+  app.delete('/api/admin/persons/:id/token', requireAuth, requireAdmin, (req, res) => {
+    const row = getPerson(db, posInt(req.params.id, 'id'))
+    if (!row) throw notFound('person not found')
+    revokeToken(db, row.id, req.person!.name)
+    res.json({ ok: true })
   })
 
   app.get('/api/admin/export', requireAuth, requireAdmin, (req, res) => {

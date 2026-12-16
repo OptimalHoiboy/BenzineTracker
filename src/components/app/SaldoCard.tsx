@@ -1,14 +1,18 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Fuel } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Fuel, Pin } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface SaldoCardProps {
   name: string
   liters: number
   highlight?: boolean
+  /** True when this card shows another pinned person; the pin button removes the pin. */
+  pinned?: boolean
+  onPinToggle?: () => void
 }
 
-export function SaldoCard({ name, liters, highlight }: SaldoCardProps) {
+export function SaldoCard({ name, liters, highlight, pinned, onPinToggle }: SaldoCardProps) {
   const neg = liters < 0
   return (
     <Card
@@ -20,7 +24,20 @@ export function SaldoCard({ name, liters, highlight }: SaldoCardProps) {
     >
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">{name}</CardTitle>
-        <Fuel className={cn('h-4 w-4', highlight ? 'text-primary' : 'text-muted-foreground')} />
+        {onPinToggle ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            onClick={onPinToggle}
+            aria-label={pinned ? `Verwijder pin van ${name}` : `Pin ${name}`}
+            title={pinned ? 'Verwijder pin' : 'Pin op dashboard'}
+          >
+            <Pin className={cn('h-4 w-4', pinned ? 'fill-primary text-primary' : 'text-muted-foreground')} />
+          </Button>
+        ) : (
+          <Fuel className={cn('h-4 w-4', highlight ? 'text-primary' : 'text-muted-foreground')} />
+        )}
       </CardHeader>
       <CardContent>
         <div className={cn('text-3xl font-bold tabular-nums tracking-tight', neg ? 'text-destructive' : 'text-primary')}>
