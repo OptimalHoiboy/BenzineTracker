@@ -241,12 +241,12 @@ function QrDialog({ title, url, copied, onCopy, onRevoke, onClose }: QrDialogPro
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-4"
+      className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-black/80 p-4"
       onClick={onClose}
       role="presentation"
     >
       <div
-        className="my-auto grid w-full max-w-sm gap-4 rounded-lg border bg-background p-6 shadow-lg"
+        className="relative top-50% grid w-full max-w-sm -translate-y-1/2 gap-4 rounded-lg border bg-background p-6 shadow-lg"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
