@@ -60,10 +60,17 @@ export function People({ me }: Props) {
         api.get<Filling[]>('/api/fillings?limit=1000'),
       ])
       setSummaries(buildSummaries(persons, trips, fillings))
+      if (me.person.is_admin) {
+        // Token-status ophalen zodat Maak/Show/Intrekken direct de juiste state hebben.
+        const tokens = await Promise.all(
+          persons.map((p) => api.get<{ token: string | null }>(`/api/admin/persons/${p.id}/token`)),
+        )
+        setActiveTokens(Object.fromEntries(persons.map((p, i) => [p.id, tokens[i].token])))
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     }
-  }, [])
+  }, [me.person.is_admin])
 
   useEffect(() => {
     load()
@@ -207,7 +214,13 @@ export function People({ me }: Props) {
                             <><ShieldCheck className="h-3.5 w-3.5" /> Admin</>
                           )}
                         </Button>
-                        <Button variant="outline" size="sm" onClick={() => openQr(s.person)} title="Maak een nieuwe QR-code (oude link komt te vervallen)">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={!!activeTokens[s.person.id]}
+                          title={activeTokens[s.person.id] ? 'Er is al een actieve QR-code — trek die eerst in om een nieuwe te maken' : 'Maak een QR-code'}
+                          onClick={() => openQr(s.person)}
+                        >
                           <QrCode className="h-3.5 w-3.5" /> Maak QR
                         </Button>
                         <Button
