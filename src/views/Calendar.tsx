@@ -1,42 +1,66 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/api/client'
-import type { Reservation, Trip } from '@/api/types'
-import { Badge } from '@/components/ui/badge'
+import type { Car, MeResponse, Person, Trip } from '@/api/types'
+import { TripForm } from '@/components/app/TripForm'
+import { ReservationForm } from '@/components/app/ReservationForm'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type { Reservation } from '@/api/types'
 
-const PERSON_COLORS: Record<number, string> = { 1: 'bg-primary', 2: 'bg-amber-500' }
-const RES_COLOR = 'bg-violet-500'
+const VIEW_KEY = '***'
 
-function monthGrid(year: number, month: number): (number | null)[] {
-  const first = new Date(year, month, 1)
-  const startDow = (first.getDay() + 6) % 7 // Monday = 0
-  const daysInMonth = new Date(year, month + 1, 0).getDate()
-  const cells: (number | null)[] = []
-  for (let i = 0; i < startDow; i++) cells.push(null)
-  for (let d = 1; d <= daysInMonth; d++) cells.push(d)
-  while (cells.length % 7 !== 0) cells.push(null)
-  return cells
+type CalView = 'week' | 'month'
+
+function startOfWeek(d: Date): Date {
+  const x = new Date(d)
+  const day = (x.getDay() + 6) % 7 // Monday = 0
+  x.setDate(x.getDate() - day)
+  x.setHours(0, 0, 0, 0)
+  return x
 }
 
-export function Calendar() {
-  const now = new Date()
-  const [year, setYear] = useState(now.getFullYear())
-  const [month, setMonth] = useState(now.getMonth())
+function addDays(d: Date, n: number): Date {
+  const x = new Date(d)
+  x.setDate(x.getDate() + n)
+  return x
+}
+
+function iso(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${dd}`
+}
+
+interface CalendarProps {
+  me: MeResponse
+}
+
+export function Calendar({ me }: CalendarProps) {
+  const [view, setView] = useState<CalView>(() => (localStorage.getItem(VIEW_KEY) === 'month' ? 'month' : 'week'))
+  const [anchor, setAnchor] = useState<Date>(new Date())
   const [trips, setTrips] = useState<Trip[]>([])
   const [reservations, setReservations] = useState<Reservation[]>([])
+  const [persons, setPersons] = useState<Person[]>([])
   const [err, setErr] = useState<string | null>(null)
+
+  const switchView = (v: CalView) => {
+    setView(v)
+    localStorage.setItem(VIEW_KEY, v)
+  }
 
   const load = useCallback(async () => {
     try {
-      const [t, r] = await Promise.all([
+      const [t, r, p] = await Promise.all([
         api.get<Trip[]>('/api/trips?limit=1000'),
         api.get<Reservation[]>('/api/reservations'),
+        api.get<Person[]>('/api/persons'),
       ])
       setTrips(t)
       setReservations(r)
+      setPersons(p)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     }
@@ -48,103 +72,195 @@ export function Calendar() {
 
   if (err) return <p className="text-sm text-destructive">{err}</p>
 
-  const iso = (d: number) => `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-  const todayIso = new Date().toISOString().slice(0, 10)
-  const cells = monthGrid(year, month)
-  const monthName = new Date(year, month, 1).toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' })
+  const today = new Date()
+  const weekStart = startOfWeek(anchor)
 
-  const prev = () => {
-    if (month === 0) { setMonth(11); setYear(year - 1) } else setMonth(month - 1)
+  const nav = (dir: -1 | 1) => {
+    if (view === 'week') setAnchor(addDays(weekStart, dir * 7))
+    else {
+      const d = new Date(anchor)
+      d.setMonth(d.getMonth() + dir)
+      setAnchor(d)
+    }
   }
-  const next = () => {
-    if (month === 11) { setMonth(0); setYear(year + 1) } else setMonth(month + 1)
-  }
+
+  const title =
+    view === 'week'
+      ? `${weekStart.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })} – ${addDays(weekStart, 6).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })}`
+      : anchor.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' })
+
+  const resFor = (day: string) => reservations.filter((r) => r.date_start.slice(0, 10) <= day && r.date_end.slice(0, 10) >= day)
+  const tripsFor = (day: string) => trips.filter((t) => t.date.startsWith(day))
 
   return (
     <div className="grid gap-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-semibold capitalize">{title}</h2>
+          <Button variant="outline" size="icon" onClick={() => nav(-1)} aria-label="Vorige">
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Button variant="outline" size="icon" onClick={() => nav(1)} aria-label="Volgende">
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+        <div className="flex gap-1">
+          <Button variant={view === 'week' ? 'default' : 'outline'} size="sm" onClick={() => switchView('week')}>
+            Week
+          </Button>
+          <Button variant={view === 'month' ? 'default' : 'outline'} size="sm" onClick={() => switchView('month')}>
+            Maand
+          </Button>
+        </div>
+      </div>
+
+      {view === 'week' ? (
+        <WeekView
+          days={Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))}
+          todayIso={iso(today)}
+          tripsFor={tripsFor}
+          resFor={resFor}
+          personName={(id) => persons.find((p) => p.id === id)?.name ?? '?'}
+        />
+      ) : (
+        <MonthView anchor={anchor} todayIso={iso(today)} tripsFor={tripsFor} resFor={resFor} />
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <TripForm cars={me.cars} persons={persons} defaultPersonId={me.person.id} onSaved={load} />
+        <ReservationForm cars={me.cars} onSaved={load} />
+      </div>
+
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <CardTitle className="text-base capitalize">{monthName}</CardTitle>
-          <div className="flex gap-1">
-            <Button variant="outline" size="icon" onClick={prev} aria-label="Vorige maand">
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button variant="outline" size="icon" onClick={next} aria-label="Volgende maand">
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Reserveringen</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-7 gap-1">
-            {['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map((d) => (
-              <div key={d} className="pb-1 text-center text-xs font-medium uppercase text-muted-foreground">
-                {d}
-              </div>
-            ))}
-            {cells.map((d, i) => (
-              <div
-                key={i}
-                className={cn(
-                  'min-h-20 rounded-lg border bg-card p-1.5 text-xs',
-                  d === null && 'border-transparent bg-transparent',
-                  d !== null && iso(d) === todayIso && 'border-primary bg-accent/50 ring-1 ring-primary',
-                )}
-              >
-                {d !== null && (
-                  <>
-                    <div className="mb-1 font-semibold text-muted-foreground tabular-nums">{d}</div>
-                    {trips
-                      .filter((t) => t.date.startsWith(iso(d)))
-                      .slice(0, 2)
-                      .map((t) => (
-                        <div key={t.id} className="mb-0.5 flex items-center gap-1 truncate" title={`${t.person_name}: ${t.km} km`}>
-                          <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', PERSON_COLORS[t.person_id] ?? 'bg-muted-foreground')} />
-                          {t.km} km
-                        </div>
-                      ))}
-                    {reservations
-                      .filter((r) => r.date_start.slice(0, 10) <= iso(d) && r.date_end.slice(0, 10) >= iso(d))
-                      .slice(0, 1)
-                      .map((r) => (
-                        <div key={r.id} className="mb-0.5 flex items-center gap-1 truncate" title={`Reservering ${r.person_name}: ${r.car_name}`}>
-                          <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', RES_COLOR)} />
-                          {r.car_name.split(' ')[0]}
-                        </div>
-                      ))}
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-primary" /> Kai</span>
-            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-500" /> Zusje</span>
-            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-500" /> reservering</span>
-          </div>
+          {reservations.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Geen reserveringen.</p>
+          ) : (
+            <div className="grid gap-2">
+              {reservations.map((r) => (
+                <div key={r.id} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+                  <div>
+                    <span className="font-medium">{r.car_name}</span>
+                    <span className="text-muted-foreground"> · {r.person_name}</span>
+                    {r.note && <span className="text-muted-foreground"> · {r.note}</span>}
+                  </div>
+                  <span className="tabular-nums text-muted-foreground">
+                    {r.date_start.slice(0, 10)} → {r.date_end.slice(0, 10)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
+    </div>
+  )
+}
 
-      {reservations.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Reserveringen</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-2">
-            {reservations.map((r) => (
-              <div key={r.id} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                <div>
-                  <span className="font-medium">{r.car_name}</span>
-                  <span className="text-muted-foreground"> · {r.person_name}</span>
-                  {r.note && <span className="text-muted-foreground"> · {r.note}</span>}
-                </div>
-                <Badge variant="secondary" className="tabular-nums">
-                  {r.date_start.slice(0, 10)} → {r.date_end.slice(0, 10)}
-                </Badge>
+function WeekView({
+  days,
+  todayIso,
+  tripsFor,
+  resFor,
+  personName,
+}: {
+  days: Date[]
+  todayIso: string
+  tripsFor: (day: string) => Trip[]
+  resFor: (day: string) => Reservation[]
+  personName: (id: number) => string
+}) {
+  return (
+    <div className="grid grid-cols-7 gap-1">
+      {days.map((d) => {
+        const key = iso(d)
+        const isToday = key === todayIso
+        return (
+          <div
+            key={key}
+            className={cn(
+              'flex min-h-40 flex-col gap-1 rounded-lg border bg-card p-1.5',
+              isToday && 'border-primary ring-1 ring-primary',
+            )}
+          >
+            <div className="text-center text-xs font-semibold uppercase text-muted-foreground">
+              {d.toLocaleDateString('nl-NL', { weekday: 'short' })}{' '}
+              <span className="text-sm">{d.getDate()}</span>
+            </div>
+            {tripsFor(key).map((t) => (
+              <div key={t.id} className="truncate rounded bg-primary/10 px-1 py-0.5 text-xs" title={`${personName(t.person_id)}: ${t.km} km`}>
+                {personName(t.person_id)} · {t.km} km
               </div>
             ))}
-          </CardContent>
-        </Card>
-      )}
+            {resFor(key).map((r) => (
+              <div key={r.id} className="truncate rounded bg-violet-500/10 px-1 py-0.5 text-xs text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name}`}>
+                {r.car_name.split(' ')[0]}
+              </div>
+            ))}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function MonthView({
+  anchor,
+  todayIso,
+  tripsFor,
+  resFor,
+}: {
+  anchor: Date
+  todayIso: string
+  tripsFor: (day: string) => Trip[]
+  resFor: (day: string) => Reservation[]
+}) {
+  const year = anchor.getFullYear()
+  const month = anchor.getMonth()
+  const first = new Date(year, month, 1)
+  const startDow = (first.getDay() + 6) % 7
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const cells: (Date | null)[] = []
+  for (let i = 0; i < startDow; i++) cells.push(null)
+  for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d))
+  while (cells.length % 7 !== 0) cells.push(null)
+
+  return (
+    <div className="grid grid-cols-7 gap-1">
+      {['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map((d) => (
+        <div key={d} className="pb-1 text-center text-xs font-medium uppercase text-muted-foreground">
+          {d}
+        </div>
+      ))}
+      {cells.map((d, i) => {
+        if (!d) return <div key={`e${i}`} />
+        const key = iso(d)
+        const isToday = key === todayIso
+        return (
+          <div
+            key={key}
+            className={cn(
+              'min-h-20 rounded-lg border bg-card p-1.5 text-xs',
+              isToday && 'border-primary bg-accent/50 ring-1 ring-primary',
+            )}
+          >
+            <div className="mb-1 font-semibold tabular-nums text-muted-foreground">{d.getDate()}</div>
+            {tripsFor(key).slice(0, 2).map((t) => (
+              <div key={t.id} className="mb-0.5 truncate" title={`${t.person_name}: ${t.km} km`}>
+                {t.km} km
+              </div>
+            ))}
+            {resFor(key).slice(0, 1).map((r) => (
+              <div key={r.id} className="mb-0.5 truncate text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name}`}>
+                {r.car_name.split(' ')[0]}
+              </div>
+            ))}
+          </div>
+        )
+      })}
     </div>
   )
 }

@@ -344,18 +344,22 @@ function QrImage({ url }: { url: string }) {
   useEffect(() => {
     if (!url) return
     import('qrcode')
-      .then((QRCode) => QRCode.toDataURL(url, { width: 512, margin: 2 }))
+      .then((QRCode) => QRCode.toDataURL(url, { width: 1024, margin: 0, errorCorrectionLevel: 'M' }))
       .then((d: string) => setDataUrl(d))
       .catch(() => setDataUrl(null))
   }, [url])
   if (!dataUrl) {
     return (
-      <div className="mx-auto flex h-56 w-56 items-center justify-center rounded bg-muted text-sm text-muted-foreground">
+      <div className="mx-auto flex h-64 w-64 items-center justify-center rounded bg-muted text-sm text-muted-foreground">
         Genereren…
       </div>
     )
   }
-  return <img src={dataUrl} alt="QR-code" className="mx-auto h-56 w-56 rounded" />
+  return (
+    <div className="mx-auto w-full max-w-64 rounded border border-border bg-white p-2">
+      <img src={dataUrl} alt="QR-code" className="h-auto w-full [image-rendering:pixelated]" />
+    </div>
+  )
 }
 
 function ReservationEditDialog({

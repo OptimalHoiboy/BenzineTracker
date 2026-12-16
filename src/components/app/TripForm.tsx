@@ -62,6 +62,8 @@ export function TripForm({ cars, persons, defaultPersonId, onSaved }: TripFormPr
     }
   }
 
+  const selCar = cars.find((c) => String(c.id) === carId)
+
   return (
     <Card>
       <CardHeader className="pb-3">
@@ -126,7 +128,7 @@ export function TripForm({ cars, persons, defaultPersonId, onSaved }: TripFormPr
               type="number"
               min="0"
               step="0.1"
-              placeholder="auto gem."
+              placeholder={selCar ? `${selCar.avg_l_100km.toFixed(1)} (auto gem.)` : 'auto gem.'}
               value={override}
               onChange={(e) => setOverride(e.target.value)}
             />

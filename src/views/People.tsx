@@ -165,10 +165,13 @@ export function People({ me }: Props) {
                     <Button
                       variant={isPinned(s.person.id) ? 'default' : 'outline'}
                       size="sm"
+                      disabled={s.person.id === me.person.id}
+                      title={s.person.id === me.person.id ? 'Je kunt jezelf niet pinnen' : isPinned(s.person.id) ? 'Verwijder pin' : 'Pin op dashboard'}
                       onClick={() => toggle(s.person.id)}
-                      title={isPinned(s.person.id) ? 'Verwijder pin' : 'Pin op dashboard'}
                     >
-                      {isPinned(s.person.id) ? (
+                      {s.person.id === me.person.id ? (
+                        <Badge variant="outline">jij</Badge>
+                      ) : isPinned(s.person.id) ? (
                         <><PinOff className="h-3.5 w-3.5" /> Gepind</>
                       ) : (
                         <><Pin className="h-3.5 w-3.5" /> Pin</>
@@ -226,13 +229,13 @@ function QrDialog({ title, url, copied, onCopy, onRevoke, onClose }: QrDialogPro
   const [dataUrl, setDataUrl] = useState<string | null>(null)
 
   useEffect(() => {
-    let objectUrl: string | null = null
+    let cancelled = false
     import('qrcode')
-      .then((QRCode) => QRCode.toDataURL(url, { width: 512, margin: 2 }))
-      .then((d: string) => setDataUrl(d))
+      .then((QRCode) => QRCode.toDataURL(url, { width: 1024, margin: 0, errorCorrectionLevel: 'M' }))
+      .then((d: string) => { if (!cancelled) setDataUrl(d) })
       .catch(() => setDataUrl(null))
     return () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
+      cancelled = true
     }
   }, [url])
 
@@ -251,9 +254,11 @@ function QrDialog({ title, url, copied, onCopy, onRevoke, onClose }: QrDialogPro
       >
         <h2 className="text-base font-semibold">{title}</h2>
         {dataUrl ? (
-          <img src={dataUrl} alt={`QR-code voor ${title}`} className="mx-auto h-56 w-56 rounded" />
+          <div className="mx-auto w-full max-w-64 rounded border border-border bg-white p-2">
+            <img src={dataUrl} alt={`QR-code voor ${title}`} className="h-auto w-full [image-rendering:pixelated]" />
+          </div>
         ) : (
-          <div className="mx-auto flex h-56 w-56 items-center justify-center rounded bg-muted text-sm text-muted-foreground">
+          <div className="mx-auto flex h-64 w-64 items-center justify-center rounded bg-muted text-sm text-muted-foreground">
             Genereren…
           </div>
         )}

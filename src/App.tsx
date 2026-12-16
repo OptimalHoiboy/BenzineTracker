@@ -12,10 +12,10 @@ import { QrPage } from '@/views/QrPage'
 import { Login } from '@/views/Login'
 
 const NAV = [
-  { to: '/', label: 'Dashboard', end: true },
-  { to: '/mensen', label: 'Mensen', end: false },
-  { to: '/kalender', label: 'Kalender', end: false },
-  { to: '/stats', label: 'Stats', end: false },
+  { to: '/', label: 'Dashboard', end: true, accent: 'text-primary' },
+  { to: '/mensen', label: 'Mensen', end: false, accent: 'text-sky-600 dark:text-sky-400' },
+  { to: '/kalender', label: 'Kalender', end: false, accent: 'text-violet-600 dark:text-violet-400' },
+  { to: '/stats', label: 'Stats', end: false, accent: 'text-amber-600 dark:text-amber-400' },
 ]
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -68,7 +68,9 @@ export default function App() {
           <nav className="flex flex-1 items-center gap-1 overflow-x-auto">
             {NAV.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end} className={navClass}>
-                {n.label}
+                {({ isActive }) => (
+                  <span className={isActive ? undefined : n.accent}>{n.label}</span>
+                )}
               </NavLink>
             ))}
             {me.person.is_admin && (
@@ -92,7 +94,7 @@ export default function App() {
           <Route path="/qr/:token" element={<QrPage />} />
           <Route path="/" element={<Dashboard me={me} onReload={reload} />} />
           <Route path="/mensen" element={<People me={me} />} />
-          <Route path="/kalender" element={<Calendar />} />
+          <Route path="/kalender" element={<Calendar me={me} />} />
           <Route path="/stats" element={<Stats />} />
           <Route path="/beheer" element={me.person.is_admin ? <Admin me={me} /> : <Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />

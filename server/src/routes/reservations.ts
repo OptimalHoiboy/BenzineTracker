@@ -16,6 +16,9 @@ import { badRequest, isoDate, notFound, posInt } from '../lib/validate.ts'
 
 const MAX_AHEAD_MS = 1000 * 60 * 60 * 24 * 31 * 6 // ~6 months
 
+/** Normalise to YYYY-MM-DD — reservations span whole days. */
+const day = (v: string) => v.slice(0, 10)
+
 export function registerReservations(app: Express, db: Db): void {
   app.get('/api/reservations', requireAuth, (_req, res) => {
     res.json(listReservations(db))
@@ -26,8 +29,8 @@ export function registerReservations(app: Express, db: Db): void {
     const b = (req.body ?? {}) as Record<string, unknown>
     const carId = posInt(b.car_id, 'car_id')
     const personId = me.is_admin && b.person_id ? posInt(b.person_id, 'person_id') : me.id
-    const start = isoDate(b.date_start, 'date_start')
-    const end = isoDate(b.date_end, 'date_end')
+    const start = day(isoDate(b.date_start, 'date_start'))
+    const end = day(isoDate(b.date_end, 'date_end'))
     if (Date.parse(end) < Date.parse(start)) throw badRequest('date_end must be >= date_start')
     if (Date.parse(start) - Date.now() > MAX_AHEAD_MS) throw badRequest('max 6 months ahead')
     if (!getCar(db, carId)) throw badRequest('unknown car_id')
@@ -54,8 +57,8 @@ export function registerReservations(app: Express, db: Db): void {
     const b = (req.body ?? {}) as Record<string, unknown>
     const carId = b.car_id !== undefined ? posInt(b.car_id, 'car_id') : row.car_id
     if (!getCar(db, carId)) throw badRequest('unknown car_id')
-    const start = b.date_start !== undefined ? isoDate(b.date_start, 'date_start') : row.date_start
-    const end = b.date_end !== undefined ? isoDate(b.date_end, 'date_end') : row.date_end
+    const start = b.date_start !== undefined ? day(isoDate(b.date_start, 'date_start')) : row.date_start
+    const end = b.date_end !== undefined ? day(isoDate(b.date_end, 'date_end')) : row.date_end
     if (Date.parse(end) < Date.parse(start)) throw badRequest('date_end must be >= date_start')
     if (Date.parse(start) - Date.now() > MAX_AHEAD_MS) throw badRequest('max 6 months ahead')
     // Re-check overlap, excluding this reservation itself.
