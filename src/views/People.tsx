@@ -49,6 +49,8 @@ export function People({ me }: Props) {
   const { isPinned, toggle } = usePinnedPersons()
   const [qrDialog, setQrDialog] = useState<{ name: string; url: string } | null>(null)
   const [copied, setCopied] = useState(false)
+  // Actieve QR-tokens per persoon (null/ontbreekt = geen actieve QR)
+  const [activeTokens, setActiveTokens] = useState<Record<number, string | null>>({})
 
   const load = useCallback(async () => {
     try {
@@ -84,10 +86,27 @@ export function People({ me }: Props) {
   const openQr = async (p: Person) => {
     try {
       const res = await api.get<{ token: string | null }>(`/api/admin/persons/${p.id}/token`)
+      setActiveTokens((prev) => ({ ...prev, [p.id]: res.token }))
       if (!res.token) {
-        // No token yet (or revoked): generate one on demand.
+        // Geen actieve QR: maak er een aan.
         const fresh = await api.post<{ qr_url: string }>(`/api/admin/persons/${p.id}/token`)
+        setActiveTokens((prev) => ({ ...prev, [p.id]: fresh.qr_url.split('/').pop() ?? null }))
         setQrDialog({ name: p.name, url: `${window.location.origin}${fresh.qr_url}` })
+        return
+      }
+      setQrDialog({ name: p.name, url: `${window.location.origin}/qr/${res.token}` })
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  // Alleen een bestaande token tonen (geen nieuwe genereren)
+  const showQr = async (p: Person) => {
+    try {
+      const res = await api.get<{ token: string | null }>(`/api/admin/persons/${p.id}/token`)
+      setActiveTokens((prev) => ({ ...prev, [p.id]: res.token }))
+      if (!res.token) {
+        setErr('Geen actieve QR-code voor deze gebruiker.')
         return
       }
       setQrDialog({ name: p.name, url: `${window.location.origin}/qr/${res.token}` })
@@ -99,6 +118,7 @@ export function People({ me }: Props) {
   const revokeQr = async (p: Person) => {
     try {
       await api.del(`/api/admin/persons/${p.id}/token`)
+      setActiveTokens((prev) => ({ ...prev, [p.id]: null }))
       setQrDialog(null)
       setErr(null)
     } catch (e) {
@@ -187,8 +207,26 @@ export function People({ me }: Props) {
                             <><ShieldCheck className="h-3.5 w-3.5" /> Admin</>
                           )}
                         </Button>
-                        <Button variant="secondary" size="sm" onClick={() => openQr(s.person)}>
-                          <QrCode className="h-3.5 w-3.5" /> QR
+                        <Button variant="outline" size="sm" onClick={() => openQr(s.person)} title="Maak een nieuwe QR-code (oude link komt te vervallen)">
+                          <QrCode className="h-3.5 w-3.5" /> Maak QR
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={!activeTokens[s.person.id]}
+                          title={activeTokens[s.person.id] ? 'Toon de actieve QR-code' : 'Geen actieve QR-code'}
+                          onClick={() => showQr(s.person)}
+                        >
+                          Show QR
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          disabled={!activeTokens[s.person.id]}
+                          title={activeTokens[s.person.id] ? 'Trek de QR-code in' : 'Geen actieve QR-code'}
+                          onClick={() => revokeQr(s.person)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Intrekken
                         </Button>
                       </>
                     )}
