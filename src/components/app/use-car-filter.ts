@@ -9,11 +9,18 @@ export const ALL_CARS = 'all'
  *  enige plek waar de state leeft; de viewsabelen lezen bij mount wat hier
  *  staat en updaten via localStorage + een custom event voor de andere views. */
 export function readCarFilter(): string {
-  return localStorage.getItem(CAR_FILTER_KEY) ?? ALL_CARS
+  const v = localStorage.getItem(CAR_FILTER_KEY)
+  // Alleen 'all' of een positief integer-id is geldig; otherwise (null, 'null',
+  // oud vuil uit eerdere sessies) terugvallen op 'all' — anders gaat er een
+  // ongeldige car_id als query-param de API in (400 'must be a positive integer').
+  if (!v || v === ALL_CARS) return ALL_CARS
+  return /^\d+$/.test(v) && Number(v) > 0 ? v : ALL_CARS
 }
 
 export function writeCarFilter(v: string): void {
-  localStorage.setItem(CAR_FILTER_KEY, v)
+  // Alleen geldige waarden wegschrijven; anders opruien naar 'all'.
+  const clean = v === ALL_CARS || (/^\d+$/.test(v) && Number(v) > 0) ? v : ALL_CARS
+  localStorage.setItem(CAR_FILTER_KEY, clean)
   window.dispatchEvent(new Event('bt-carfilter'))
 }
 
