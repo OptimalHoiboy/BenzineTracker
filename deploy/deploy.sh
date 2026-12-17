@@ -6,7 +6,6 @@ set -euo pipefail
 REPO_DIR="${REPO_DIR:-/home/soft/BenzineTracker}"
 SERVER_DIR="$REPO_DIR/server"
 ENV_FILE="$SERVER_DIR/.env"
-BACKUP_DIR="/home/soft/backups"
 SERVICE="benzine.service"
 BRANCH="${BRANCH:-main}"
 
@@ -57,10 +56,6 @@ if [[ -d "$REPO_DIR/client" && -f "$REPO_DIR/client/package.json" ]]; then
   npm run build
 fi
 
-# 6. Backup DB before restarting (best effort)
-if [[ -x "$REPO_DIR/deploy/backup.sh" ]]; then
-  log "pre-deploy backup"
-  "$REPO_DIR/deploy/backup.sh" || echo "WARNING: backup failed" >&2
 fi
 
 # 7. Restart service
