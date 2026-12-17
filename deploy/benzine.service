@@ -11,7 +11,7 @@ WorkingDirectory=/home/soft/BenzineTracker/server
 EnvironmentFile=/home/soft/BenzineTracker/server/.env
 # nvm-installed node is symlinked into /usr/local/bin, but be explicit:
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
-ExecStart=/usr/bin/env node server.js
+ExecStart=/usr/bin/env node --env-file-if-exists=.env src/index.ts
 Restart=on-failure
 RestartSec=5
 # Hardening
