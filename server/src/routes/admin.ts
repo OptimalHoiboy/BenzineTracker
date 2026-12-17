@@ -1,7 +1,8 @@
 import type { Express } from 'express'
 import type { Db } from '../db/client.ts'
-import { getPerson, listAudit, getTokenRow } from '../db/client.ts'
+import { getPerson, listAudit, getTokenRow, deletePerson } from '../db/client.ts'
 import { regenerateToken, revokeToken } from '../lib/tokens.ts'
+import { audit } from '../lib/audit.ts'
 import { toCsv } from '../lib/csv.ts'
 import { saldoForPerson } from '../lib/saldo.ts'
 import { listTrips, listFillings } from '../db/client.ts'
@@ -36,6 +37,17 @@ export function registerAdmin(app: Express, db: Db): void {
     const row = getPerson(db, posInt(req.params.id, 'id'))
     if (!row) throw notFound('person not found')
     revokeToken(db, row.id, req.person!.name)
+    res.json({ ok: true })
+  })
+
+  // Delete a person incl. their data (tokens, trips, fillings, reservations).
+  app.delete('/api/admin/persons/:id', requireAuth, requireAdmin, (req, res) => {
+    const id = posInt(req.params.id, 'id')
+    if (id === req.person!.id) throw notFound('cannot delete yourself')
+    const row = getPerson(db, id)
+    if (!row) throw notFound('person not found')
+    deletePerson(db, id)
+    audit(db, req.person!.name, 'person.deleted', `person ${id} (${row.name})`)
     res.json({ ok: true })
   })
 

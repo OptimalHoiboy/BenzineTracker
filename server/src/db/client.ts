@@ -68,6 +68,17 @@ export function setPersonAdmin(db: Db, id: number, isAdmin: boolean): void {
   db.prepare('UPDATE persons SET is_admin = ? WHERE id = ?').run(isAdmin ? 1 : 0, id)
 }
 
+/** Verwijder een gebruiker incl. al zijn data (tokens, ritten, tankputten, reserveringen). */
+export function deletePerson(db: Db, id: number): void {
+  db.transaction(() => {
+    db.prepare('DELETE FROM user_tokens WHERE person_id = ?').run(id)
+    db.prepare('DELETE FROM trips WHERE person_id = ?').run(id)
+    db.prepare('DELETE FROM fillings WHERE person_id = ?').run(id)
+    db.prepare('DELETE FROM reservations WHERE person_id = ?').run(id)
+    db.prepare('DELETE FROM persons WHERE id = ?').run(id)
+  })()
+}
+
 /* ---------------- queries: trips ---------------- */
 
 export function listTrips(db: Db, opts: { personId?: number; carId?: number; limit?: number } = {}): TripRow[] {

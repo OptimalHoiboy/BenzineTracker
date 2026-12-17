@@ -160,3 +160,40 @@ test('HTTP end-to-end: health + dev login + trip CRUD + saldo', async () => {
   srv.closeIdleConnections?.()
   db.close()
 })
+
+test('admin: user verwijderen — data gaat mee, jezelf niet', async () => {
+  const { app, db } = await inMemory()
+  const srv = app.listen(0)
+  srv.keepAliveTimeout = 1
+  srv.headersTimeout = 2000
+  await new Promise((r) => srv.once('listening', r))
+  const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`
+  let cookie = ''
+  const j = async (path: string, opts: { method?: string; body?: unknown } = {}) => {
+    const res = await fetch(base + path, {
+      ...opts,
+      headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    })
+    const cookies = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : []
+    for (const c of cookies) cookie = c.split(';')[0]
+    return { status: res.status, body: await res.json().catch(() => null) as Record<string, unknown> | null }
+  }
+  // Admin login (Kai, person 1)
+  await j('/api/auth/dev/login', { method: 'POST', body: { person_id: 1 } })
+  // Extra user met data aanmaken
+  db.prepare("INSERT OR REPLACE INTO persons (id, name, is_admin) VALUES (50, 'Testgebruiker', 0)").run()
+  const pid = 50
+  db.prepare('INSERT INTO trips (person_id, car_id, date, km) VALUES (?, 1, ?, 10)').run(pid, '2026-12-15')
+  db.prepare('INSERT INTO reservations (car_id, person_id, date_start, date_end) VALUES (1, ?, ?, ?)').run(pid, '2026-12-15', '2026-12-15')
+  // Delete own user -> geweerd
+  assert.strictEqual((await j('/api/admin/persons/1', { method: 'DELETE' })).status, 404)
+  // Delete overige user -> ok, data weg
+  assert.strictEqual((await j(`/api/admin/persons/${pid}`, { method: 'DELETE' })).status, 200)
+  assert.strictEqual((db.prepare('SELECT COUNT(*) c FROM trips WHERE person_id = ?').get(pid) as { c: number }).c, 0)
+  assert.strictEqual((db.prepare('SELECT COUNT(*) c FROM reservations WHERE person_id = ?').get(pid) as { c: number }).c, 0)
+  assert.strictEqual((db.prepare('SELECT COUNT(*) c FROM persons WHERE id = ?').get(pid) as { c: number }).c, 0)
+  srv.close()
+  srv.closeIdleConnections?.()
+  db.close()
+})

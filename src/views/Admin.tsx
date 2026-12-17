@@ -59,6 +59,17 @@ export function Admin({ me }: { me: MeResponse }) {
     }
   }
 
+  const deleteUser = async (p: Person) => {
+    if (p.id === me.person.id) return
+    if (!window.confirm(`Gebruiker "${p.name}" verwijderen? Al zijn ritten, tankputten en reserveringen gaan mee.`)) return
+    try {
+      await api.del(`/api/admin/persons/${p.id}`)
+      load()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   const regenToken = async (p: Person) => {
     try {
       const res = await api.post<{ qr_url: string }>(`/api/admin/persons/${p.id}/token`)
@@ -133,6 +144,11 @@ export function Admin({ me }: { me: MeResponse }) {
                     <Button variant="secondary" size="sm" onClick={() => regenToken(p)}>
                       <QrCode className="h-3.5 w-3.5" /> QR
                     </Button>
+                    {p.id !== me.person.id && (
+                      <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => deleteUser(p)}>
+                        <Trash2 className="h-3.5 w-3.5" /> Verwijder
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
