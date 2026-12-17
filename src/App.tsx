@@ -31,8 +31,18 @@ export default function App() {
   const location = useLocation()
 
   const logout = async () => {
-    await fetch('/api/auth/dev/logout', { method: 'POST' }).catch(() => undefined)
-    window.location.href = '/'
+    // OIDC mode: /api/auth/logout is the express-openid-connect route that clears
+    // the session and redirects to Authentik's end-session endpoint (RP-initiated
+    // logout), so the SSO session ends too. Dev mode: clear the dev cookie.
+    const cfg = await fetch('/api/auth/config')
+      .then((r) => r.json())
+      .catch(() => ({ dev: false }))
+    if (cfg.dev) {
+      await fetch('/api/auth/dev/logout', { method: 'POST' }).catch(() => undefined)
+      window.location.href = '/'
+    } else {
+      window.location.href = '/api/auth/logout'
+    }
   }
 
   // The QR page is public by design: the token is the credential, no login needed.

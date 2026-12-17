@@ -54,7 +54,8 @@ export async function setupAuth(app: Express, db: Db): Promise<void> {
     clientSecret: config.clientSecret,
     secret: config.sessionSecret,
     baseURL: appBase || undefined,
-    routes: { callback: '/callback' },
+    routes: { callback: '/callback', postLogoutRedirect: appBase ? appBase + '/' : '/' },
+    idpLogout: true, // RP-initiated logout: /logout also ends the Authentik SSO session
     authorizationParams: { scope: 'openid profile email groups' },
   })
   // Mount the OIDC routes under BOTH /api/auth/* (what the frontend calls) and
