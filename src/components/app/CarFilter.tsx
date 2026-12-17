@@ -17,20 +17,24 @@ export function CarFilter({ cars, selected, onChange }: CarFilterProps) {
       key={value}
       type="button"
       onClick={() => onChange(value)}
+      title={label}
       className={cn(
-        'rounded-full px-3 py-1 text-sm font-medium transition-colors',
+        'max-w-full shrink rounded-full px-3 py-1 text-sm font-medium transition-colors',
         active
           ? 'bg-primary text-primary-foreground'
           : 'bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground',
       )}
     >
-      {label}
+      <span className="block truncate">{label}</span>
     </button>
   )
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <CarFront className="h-4 w-4 text-muted-foreground" />
+    <div
+      className="-mx-1 flex items-center gap-2 overflow-x-auto px-1"
+      style={{ scrollPaddingInline: '0.5rem' }}
+    >
+      <CarFront className="h-4 w-4 shrink-0 text-muted-foreground" />
       {pill(ALL, 'Alle auto\u2019s', selected === ALL)}
       {cars.map((c) => pill(String(c.id), c.name, selected === String(c.id)))}
     </div>
