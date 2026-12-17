@@ -14,7 +14,6 @@ Repo: `git@github.com:OptimalHoiboy/BenzineTracker.git` (private, branch `main`)
 | `deploy.sh` | idempotent deploy: pull → npm ci → migrate/seed → build client → backup → restart |
 | `backup.sh` | SQLite backup to `/home/soft/backups/`, keeps 14 |
 | `.env.example` | env template — copy to `server/.env`, chmod 600, never commit real values |
-| `nginx-benzine.conf` | reverse proxy benzine.kaisystems.nl → 127.0.0.1:3000 |
 | `smoke.sh` | curl-based smoke test against a running server |
 | `../docs/api-admin.md` | admin API contract (audit, persons, token, export) |
 
@@ -46,9 +45,6 @@ sudo cp deploy/benzine.service /etc/systemd/system/benzine.service
 sudo systemctl daemon-reload && sudo systemctl enable --now benzine
 # backups cron:
 crontab -e   # add: 0 3 * * * /home/soft/BenzineTracker/deploy/backup.sh >> /home/soft/backups/backup.log 2>&1
-# nginx (Phase 4 / DNS ready):
-sudo cp deploy/nginx-benzine.conf /etc/nginx/sites-available/benzine
-sudo ln -s ../sites-available/benzine /etc/nginx/sites-enabled/ && sudo nginx -t && sudo systemctl reload nginx
 ```
 
 ## Everyday deploy
