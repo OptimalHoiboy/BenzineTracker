@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom'
 import { api } from '@/api/client'
 import type { Filling, MeResponse, Person, Trip } from '@/api/types'
 import { copyText } from '@/lib/clipboard'
-import { averageCarSaldo, personCarSaldo, personSaldo, tripLiters } from '@/lib/saldo'
+import { personCarSaldo, personSaldo, tripLiters } from '@/lib/saldo'
 import { CarFilter } from '@/components/app/CarFilter'
 import { ALL_CARS, useCarFilter } from '@/components/app/use-car-filter'
+import { useDataRefresh } from '@/hooks/use-data-refresh'
 import { usePinnedPersons } from '@/hooks/use-pinned'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,12 +25,14 @@ interface Props {
 export interface PersonSummary {
   person: Person
   saldo: number
+  /** Saldo per auto (alleen bij filter 'all'; leeg bij een filtersel). */
+  perCar: { name: string; liters: number }[]
   avg_consumption: number | null
   last_trip: string | null
   trips: number
 }
 
-export function buildSummaries(persons: Person[], trips: Trip[], fillings: Filling[], carFilter: string, carIds: number[]): PersonSummary[] {
+export function buildSummaries(persons: Person[], trips: Trip[], fillings: Filling[], carFilter: string, carIds: number[], carNames: Map<number, string>): PersonSummary[] {
   return persons.map((p) => {
     const pTrips = carFilter === ALL_CARS ? trips.filter((t) => t.person_id === p.id) : trips.filter((t) => t.person_id === p.id && String(t.car_id) === carFilter)
     const liters = pTrips.reduce((s, t) => s + tripLiters(t), 0)
@@ -38,8 +41,11 @@ export function buildSummaries(persons: Person[], trips: Trip[], fillings: Filli
     return {
       person: p,
       saldo: carFilter === ALL_CARS
-        ? averageCarSaldo(trips, fillings, p.id, carIds)
+        ? carIds.reduce((s, cid) => s + personCarSaldo(trips, fillings, p.id, cid), 0)
         : personCarSaldo(trips, fillings, p.id, Number(carFilter)),
+      perCar: carFilter === ALL_CARS
+        ? carIds.map((cid) => ({ name: carNames.get(cid) ?? `Auto ${cid}`, liters: personCarSaldo(trips, fillings, p.id, cid) }))
+        : [],
       avg_consumption: km > 0 ? (liters / km) * 100 : null,
       last_trip: last,
       trips: pTrips.length,
@@ -53,6 +59,7 @@ export function People({ me }: Props) {
   const { isPinned, toggle } = usePinnedPersons()
   const [carFilter, setCarFilter] = useCarFilter()
   const carIds = me.cars.map((c) => c.id)
+  const carNames = new Map(me.cars.map((c) => [c.id, c.name]))
   const [qrDialog, setQrDialog] = useState<{ name: string; url: string } | null>(null)
   const [copied, setCopied] = useState(false)
   // Actieve QR-tokens per persoon (null/ontbreekt = geen actieve QR)
@@ -65,7 +72,7 @@ export function People({ me }: Props) {
         api.get<Trip[]>('/api/trips?limit=1000'),
         api.get<Filling[]>('/api/fillings?limit=1000'),
       ])
-      setSummaries(buildSummaries(persons, trips, fillings, carFilter, carIds))
+      setSummaries(buildSummaries(persons, trips, fillings, carFilter, carIds, carNames))
       if (me.person.is_admin) {
         // Token-status ophalen zodat Maak/Show/Intrekken direct de juiste state hebben.
         const tokens = await Promise.all(
@@ -81,6 +88,8 @@ export function People({ me }: Props) {
   useEffect(() => {
     load()
   }, [load])
+  // Elke data-wijziging (rit/tankbeurt op Dashboard) laadt deze overzicht direct her in.
+  useDataRefresh(load)
 
   if (err) return <p className="text-sm text-destructive">{err}</p>
   if (!summaries) return <p className="text-sm text-muted-foreground">Laden…</p>
@@ -188,6 +197,19 @@ export function People({ me }: Props) {
                   >
                     {s.saldo >= 0 ? '+' : ''}
                     {s.saldo.toFixed(2)} L
+                    {s.perCar.length > 1 && (
+                      <div className="mt-0.5 space-y-0.5 text-xs font-normal text-muted-foreground">
+                        {s.perCar.map((b) => (
+                          <div key={b.name}>
+                            {b.name}:{' '}
+                            <span className={b.liters < 0 ? 'text-destructive' : 'text-primary'}>
+                              {b.liters >= 0 ? '+' : ''}
+                              {b.liters.toFixed(2)} L
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="text-right tabular-nums text-muted-foreground">
                     {s.avg_consumption != null ? `${s.avg_consumption.toFixed(1)} L/100km` : '—'}

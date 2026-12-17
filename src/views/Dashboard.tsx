@@ -11,8 +11,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { CarFront, Check, Droplets, Pencil, Trash2 } from 'lucide-react'
-import { averageCarSaldo, personCarSaldo, tripLiters } from '@/lib/saldo'
+import { personCarSaldo, tripLiters } from '@/lib/saldo'
 import { usePinnedPersons } from '@/hooks/use-pinned'
+import { useDataRefresh, notifyDataChange } from '@/hooks/use-data-refresh'
 
 interface DashboardProps {
   me: MeResponse
@@ -48,6 +49,8 @@ export function Dashboard({ me, onReload }: DashboardProps) {
   useEffect(() => {
     load()
   }, [load])
+  // Elke data-wijziging (rit/tankbeurt ergens opgeslagen) laadt dit ook direct her in.
+  useDataRefresh(load)
 
   // Filter data op geselecteerde auto ('all' = alle auto's)
   const carIds = useMemo(() => me.cars.map((c) => c.id), [me.cars])
@@ -60,13 +63,27 @@ export function Dashboard({ me, onReload }: DashboardProps) {
     [fillings, carFilter],
   )
 
-  // Saldo per kaart: bij 'all' = gemiddelde per auto; bij specifieke auto = dat autosaldo
+  // Saldo per kaart: bij 'all' = som van alle auto's; bij specifieke auto = dat autosaldo.
+  // De opsomming per auto staat onder het totaal in de kaart (breakdown).
   const saldoFor = useCallback(
     (personId: number): number => {
-      if (carFilter === ALL_CARS) return averageCarSaldo(trips, fillings, personId, carIds)
+      if (carFilter === ALL_CARS) {
+        return carIds.reduce((s, cid) => s + personCarSaldo(trips, fillings, personId, cid), 0)
+      }
       return personCarSaldo(filteredTrips, filteredFillings, personId, Number(carFilter))
     },
     [carFilter, trips, fillings, filteredTrips, filteredFillings, carIds],
+  )
+  // Opsomming per auto voor één persoon (alleen bij 'all'; bij een filtersel is er slecht één auto).
+  const carBreakdown = useCallback(
+    (personId: number): { name: string; liters: number }[] => {
+      if (carFilter !== ALL_CARS) return []
+      return carIds.map((cid) => ({
+        name: me.cars.find((c) => c.id === cid)?.name ?? `Auto ${cid}`,
+        liters: personCarSaldo(trips, fillings, personId, cid),
+      }))
+    },
+    [carFilter, carIds, trips, fillings, me.cars],
   )
 
   if (err) return <p className="text-sm text-destructive">{err}</p>
@@ -102,6 +119,7 @@ export function Dashboard({ me, onReload }: DashboardProps) {
   const deleteTrip = async (id: number) => {
     try {
       await api.del(`/api/trips/${id}`)
+      notifyDataChange()
       load()
       onReload()
     } catch (e) {
@@ -119,6 +137,7 @@ export function Dashboard({ me, onReload }: DashboardProps) {
             key={p.id}
             name={p.id === me.person.id ? `${p.name} (jij)` : p.name}
             liters={saldoFor(p.id)}
+            breakdown={carBreakdown(p.id)}
             highlight={p.id === me.person.id}
             pinned={p.id !== me.person.id && isPinned(p.id)}
             onPinToggle={p.id !== me.person.id ? () => toggle(p.id) : undefined}
@@ -127,7 +146,7 @@ export function Dashboard({ me, onReload }: DashboardProps) {
       </div>
       <p className="text-xs text-muted-foreground">
         {carFilter === ALL_CARS
-          ? 'Alle auto\u2019s: saldo is het gemiddelde per auto.'
+          ? 'Alle auto\u2019s: totaal met opsomming per auto.'
           : 'Saldo, ritten en kalender zijn gefilterd op de gekozen auto.'}
       </p>
 

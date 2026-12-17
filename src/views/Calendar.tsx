@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { api } from '@/api/client'
 import { CarFilter } from '@/components/app/CarFilter'
 import { ALL_CARS, useCarFilter } from '@/components/app/use-car-filter'
+import { useDataRefresh, notifyDataChange } from '@/hooks/use-data-refresh'
 import type { MeResponse, Person, Trip } from '@/api/types'
 import { ReservationForm } from '@/components/app/ReservationForm'
 import { Button } from '@/components/ui/button'
@@ -64,6 +65,8 @@ export function Calendar({ me }: CalendarProps) {
   useEffect(() => {
     load()
   }, [load])
+  // Elke data-wijziging (rit/tankbeurt op Dashboard) laadt de kalender direct her in.
+  useDataRefresh(load)
 
   if (err) return <p className="text-sm text-destructive">{err}</p>
 
@@ -146,6 +149,7 @@ export function Calendar({ me }: CalendarProps) {
                           onClick={async () => {
                             try {
                               await api.del(`/api/reservations/${r.id}`)
+                              notifyDataChange()
                               load()
                             } catch (e) {
                               setErr(e instanceof Error ? e.message : String(e))

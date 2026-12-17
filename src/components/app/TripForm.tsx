@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { PlusCircle } from 'lucide-react'
 import type { Car } from '@/api/types'
 import { ALL_CARS } from '@/components/app/use-car-filter'
+import { notifyDataChange } from '@/hooks/use-data-refresh'
 
 interface TripFormProps {
   cars: Car[]
@@ -44,6 +45,7 @@ export function TripForm({ cars, filterCarId, onSaved }: TripFormProps) {
       setMsg({ ok: true, text: 'Rit opgeslagen' })
       setKm('')
       setOverride('')
+      notifyDataChange()
       onSaved()
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) })

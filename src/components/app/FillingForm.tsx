@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Droplets } from 'lucide-react'
 import { ALL_CARS } from '@/components/app/use-car-filter'
+import { notifyDataChange } from '@/hooks/use-data-refresh'
 
 interface FillingFormProps {
   cars: Car[]
@@ -36,6 +37,7 @@ export function FillingForm({ cars, filterCarId, onSaved }: FillingFormProps) {
       })
       setMsg({ ok: true, text: `Tankbeurt opgeslagen — saldo nu ${res.saldo_liters.toFixed(2)} L` })
       setLiters('')
+      notifyDataChange()
       onSaved()
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) })
