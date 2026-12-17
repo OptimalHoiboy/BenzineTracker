@@ -1,5 +1,5 @@
 import type { Db } from '../db/client.ts'
-import { createPerson, getPersonByEmailOrUsername, setPersonAdmin } from '../db/client.ts'
+import { createPerson, getPersonByEmailOrUsername, getPerson, setPersonAdmin, setPersonIdentity } from '../db/client.ts'
 import { audit } from './audit.ts'
 import type { PersonRow } from '../types.ts'
 
@@ -11,6 +11,22 @@ export function findOrCreatePersonFromOidc(db: Db, claims: Record<string, unknow
   const email = claims.email ? String(claims.email).toLowerCase() : null
   const username = claims.preferred_username ? String(claims.preferred_username) : null
   let person = getPersonByEmailOrUsername(db, email, username)
+  if (!person) {
+    // Seed rows (fixed ids 1/2 from schema.sql) have no email/username, so the
+    // lookup above can never match them. Claim such a row when the display name
+    // matches, instead of creating a duplicate user every login.
+    const nameKey = String(claims.name || claims.preferred_username || '').trim().toLowerCase()
+    if (nameKey) {
+      const candidate = db
+        .prepare('SELECT * FROM persons WHERE email IS NULL AND username IS NULL AND lower(name) = ?')
+        .get(nameKey) as PersonRow | undefined
+      if (candidate) {
+        setPersonIdentity(db, candidate.id, email, username)
+        audit(db, 'system', 'person.identity_claimed', `seed row ${candidate.id} claimed via OIDC login`)
+        person = getPerson(db, candidate.id)
+      }
+    }
+  }
   if (!person) {
     const name = String(claims.name || claims.preferred_username || email || 'unknown')
     person = createPerson(db, name, email, username)

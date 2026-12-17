@@ -64,6 +64,11 @@ export function createPerson(db: Db, name: string, email: string | null, usernam
   return getPerson(db, Number(info.lastInsertRowid))!
 }
 
+export function setPersonIdentity(db: Db, id: number, email: string | null, username: string | null): void {
+  db.prepare('UPDATE persons SET email = ?, username = ? WHERE id = ?')
+    .run(email ? String(email).toLowerCase() : null, username, id)
+}
+
 export function setPersonAdmin(db: Db, id: number, isAdmin: boolean): void {
   db.prepare('UPDATE persons SET is_admin = ? WHERE id = ?').run(isAdmin ? 1 : 0, id)
 }
