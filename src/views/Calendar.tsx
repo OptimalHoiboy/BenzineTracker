@@ -218,7 +218,7 @@ function MonthView({
             )}
           >
             <div className="mb-1 font-semibold tabular-nums text-muted-foreground">{d.getDate()}</div>
-            {tripsFor(key).slice(0, 2).map((t) => (
+            {tripsFor(key).map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -229,7 +229,7 @@ function MonthView({
                 {personName(t.person_id)}
               </button>
             ))}
-            {resFor(key).slice(0, 1).map((r) => (
+            {resFor(key).map((r) => (
               <button
                 key={r.id}
                 type="button"
