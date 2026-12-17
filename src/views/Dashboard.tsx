@@ -132,7 +132,7 @@ export function Dashboard({ me, onReload }: DashboardProps) {
       </p>
 
       <TripForm cars={me.cars} filterCarId={carFilter} onSaved={onReload} />
-      <FillingForm cars={me.cars} me={me} filterCarId={carFilter} onSaved={onReload} />
+      <FillingForm cars={me.cars} filterCarId={carFilter} onSaved={onReload} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

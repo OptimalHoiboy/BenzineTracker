@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '@/api/client'
-import type { Car, MeResponse } from '@/api/types'
+import type { Car } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -10,14 +10,13 @@ import { ALL_CARS } from '@/components/app/use-car-filter'
 
 interface FillingFormProps {
   cars: Car[]
-  me: MeResponse
   /** Auto uit de gedeelde filter; bij 'all' = eerste auto. */
   filterCarId: string
   onSaved: () => void
 }
 
 /** Eenvoudige tankbeurt-invoer: liters + datum. De auto volgt de filter pills. */
-export function FillingForm({ cars, me, filterCarId, onSaved }: FillingFormProps) {
+export function FillingForm({ cars, filterCarId, onSaved }: FillingFormProps) {
   const carId = filterCarId === ALL_CARS ? String(cars[0]?.id ?? '') : filterCarId
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [liters, setLiters] = useState('')
