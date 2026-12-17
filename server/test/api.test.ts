@@ -13,6 +13,9 @@ const inMemory = async () => {
   created.db
     .prepare("INSERT INTO persons (id, name, is_admin) VALUES (1, 'Kai', 1), (2, 'Zusje', 0)")
     .run()
+  created.db
+    .prepare("INSERT INTO cars (id, name, avg_l_100km) VALUES (1, 'VW Polo 2013', 5.5), (2, 'Peugeot 208 2014', 5.0)")
+    .run()
   return created
 }
 

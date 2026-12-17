@@ -61,9 +61,6 @@ CREATE TABLE IF NOT EXISTS audit_log (
   detail TEXT
 );
 
--- Idempotent seed (fixed ids + INSERT OR IGNORE).
--- NOTE: persons are NOT seeded anymore — they are created by OIDC login
--- (production) or via POST /api/auth/dev/persons (DEV_MODE). Seeded rows had
--- no email/username, so every OIDC login created a duplicate person.
-INSERT OR IGNORE INTO cars (id, name, avg_l_100km) VALUES (1, 'VW Polo 2013', 5.5);
-INSERT OR IGNORE INTO cars (id, name, avg_l_100km) VALUES (2, 'Peugeot 208 2014', 5.0);
+-- No seed data anymore: persons are created by OIDC login (production) or
+-- POST /api/auth/dev/persons (DEV_MODE); cars are added by an admin via
+-- POST /api/cars. Nothing is auto-created on database (re)generation.
