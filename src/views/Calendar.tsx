@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '@/api/client'
 import { CarFilter } from '@/components/app/CarFilter'
 import { ALL_CARS, useCarFilter } from '@/components/app/use-car-filter'
@@ -10,10 +11,6 @@ import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Reservation } from '@/api/types'
 import { ReservationEditDialog } from '@/views/Admin'
-
-const VIEW_KEY = '***'
-
-type CalView = 'week' | 'month'
 
 function startOfWeek(d: Date): Date {
   const x = new Date(d)
@@ -46,7 +43,6 @@ function carFilterParam(v: string | null): string {
 }
 
 export function Calendar({ me }: CalendarProps) {
-  const [view, setView] = useState<CalView>(() => (localStorage.getItem(VIEW_KEY) === 'month' ? 'month' : 'week'))
   const [anchor, setAnchor] = useState<Date>(new Date())
   const [trips, setTrips] = useState<Trip[]>([])
   const [reservations, setReservations] = useState<Reservation[]>([])
@@ -54,12 +50,8 @@ export function Calendar({ me }: CalendarProps) {
   const [err, setErr] = useState<string | null>(null)
   const [carFilter, setCarFilter] = useCarFilter()
   const [editRes, setEditRes] = useState<Reservation | null>(null)
+  const [detail, setDetail] = useState<{ kind: 'trip' | 'res'; trip?: Trip; res?: Reservation } | null>(null)
   const isAdmin = me.person.is_admin
-
-  const switchView = (v: CalView) => {
-    setView(v)
-    localStorage.setItem(VIEW_KEY, v)
-  }
 
   const load = useCallback(async () => {
     try {
@@ -86,18 +78,10 @@ export function Calendar({ me }: CalendarProps) {
   const weekStart = startOfWeek(anchor)
 
   const nav = (dir: -1 | 1) => {
-    if (view === 'week') setAnchor(addDays(weekStart, dir * 7))
-    else {
-      const d = new Date(anchor)
-      d.setMonth(d.getMonth() + dir)
-      setAnchor(d)
-    }
+    setAnchor(addDays(weekStart, dir * 7))
   }
 
-  const title =
-    view === 'week'
-      ? `${weekStart.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })} – ${addDays(weekStart, 6).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })}`
-      : anchor.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' })
+  const title = `${weekStart.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })} – ${addDays(weekStart, 6).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })}`
 
   const todayIso = iso(new Date())
   const resFor = (day: string) => reservations.filter((r) => r.date_start.slice(0, 10) <= day && r.date_end.slice(0, 10) >= day)
@@ -120,34 +104,17 @@ export function Calendar({ me }: CalendarProps) {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <div className="flex gap-1">
-          <Button variant={view === 'week' ? 'default' : 'outline'} size="sm" onClick={() => switchView('week')}>
-            Week
-          </Button>
-          <Button variant={view === 'month' ? 'default' : 'outline'} size="sm" onClick={() => switchView('month')}>
-            Maand
-          </Button>
-        </div>
       </div>
 
-      {view === 'week' ? (
-        <WeekView
-          days={Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))}
-          todayIso={iso(today)}
-          tripsFor={tripsFor}
-          resFor={resFor}
-          personName={(id) => persons.find((p) => p.id === id)?.name ?? '?'}
-          resLabel={resLabel}
-        />
-      ) : (
-        <MonthView
-          anchor={anchor}
-          todayIso={iso(today)}
-          tripsFor={tripsFor}
-          resFor={resFor}
-          resLabel={resLabel}
-        />
-      )}
+      <WeekView
+        days={Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))}
+        todayIso={iso(today)}
+        tripsFor={tripsFor}
+        resFor={resFor}
+        personName={(id) => persons.find((p) => p.id === id)?.name ?? '?'}
+        onOpenTrip={(t) => setDetail({ kind: 'trip', trip: t })}
+        onOpenRes={(r) => setDetail({ kind: 'res', res: r })}
+      />
 
       <div className="grid gap-4 lg:grid-cols-1">
         <ReservationForm cars={me.cars} onSaved={load} />
@@ -205,6 +172,7 @@ export function Calendar({ me }: CalendarProps) {
         </CardContent>
       </Card>
       <ReservationEditDialog reservation={editRes} cars={me.cars} onClose={() => setEditRes(null)} onSaved={load} />
+      <EventDetailDialog detail={detail} onClose={() => setDetail(null)} />
     </div>
   )
 }
@@ -215,13 +183,16 @@ function WeekView({
   tripsFor,
   resFor,
   personName,
+  onOpenTrip,
+  onOpenRes,
 }: {
   days: Date[]
   todayIso: string
   tripsFor: (day: string) => Trip[]
   resFor: (day: string) => Reservation[]
   personName: (id: number) => string
-  resLabel: (r: Reservation) => string
+  onOpenTrip: (t: Trip) => void
+  onOpenRes: (r: Reservation) => void
 }) {
   // Google Calendar-achtige weekweergave: uurrijen 7:00-22:00.
   const hours = Array.from({ length: 16 }, (_, i) => i + 7) // 7:00 t/m 22:00
@@ -274,21 +245,25 @@ function WeekView({
                     .filter((e) => e.hour === null || e.hour === hour)
                     .map((e) =>
                       e.kind === 'trip' ? (
-                        <div
+                        <button
                           key={e.id}
-                          className="mb-0.5 truncate rounded bg-primary/25 px-1 py-0.5 text-[11px] font-medium text-primary"
+                          type="button"
+                          onClick={() => onOpenTrip(e.t)}
+                          className="mb-0.5 block w-full truncate rounded bg-primary/25 px-1 py-0.5 text-left text-[11px] font-medium text-primary hover:bg-primary/40"
                           title={`${personName(e.t.person_id)}: ${e.t.km} km`}
                         >
                           {personName(e.t.person_id)}
-                        </div>
+                        </button>
                       ) : (
-                        <div
+                        <button
                           key={e.id}
-                          className="mb-0.5 truncate rounded bg-violet-500/25 px-1 py-0.5 text-[11px] font-medium text-violet-700"
+                          type="button"
+                          onClick={() => onOpenRes(e.r)}
+                          className="mb-0.5 block w-full truncate rounded bg-violet-500/25 px-1 py-0.5 text-left text-[11px] font-medium text-violet-700 hover:bg-violet-500/40"
                           title={`Reservering ${e.r.person_name}: ${e.r.car_name}`}
                         >
                           {e.r.car_name.split(' ')[0]}
-                        </div>
+                        </button>
                       ),
                     )}
                 </div>
@@ -301,62 +276,74 @@ function WeekView({
   )
 }
 
-function MonthView({
-  anchor,
-  todayIso,
-  tripsFor,
-  resFor,
-  resLabel,
+/** Detail-dialoog: klik op een afspraak (rit of reservering) in de weekweergave.
+ *  Gerenderd via portal naar document.body (zie CSS position-fixed-valkuil in de skill). */
+function EventDetailDialog({
+  detail,
+  onClose,
 }: {
-  anchor: Date
-  todayIso: string
-  tripsFor: (day: string) => Trip[]
-  resFor: (day: string) => Reservation[]
-  resLabel: (r: Reservation) => string
+  detail: { kind: 'trip' | 'res'; trip?: Trip; res?: Reservation } | null
+  onClose: () => void
 }) {
-  const year = anchor.getFullYear()
-  const month = anchor.getMonth()
-  const first = new Date(year, month, 1)
-  const startDow = (first.getDay() + 6) % 7
-  const daysInMonth = new Date(year, month + 1, 0).getDate()
-  const cells: (Date | null)[] = []
-  for (let i = 0; i < startDow; i++) cells.push(null)
-  for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d))
-  while (cells.length % 7 !== 0) cells.push(null)
-
-  return (
-    <div className="grid grid-cols-7 gap-1">
-      {['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map((d) => (
-        <div key={d} className="pb-1 text-center text-xs font-medium uppercase text-muted-foreground">
-          {d}
+  if (!detail) return null
+  return createPortal(
+    <div className="fixed inset-0 z-50 bg-black/40" onClick={onClose}>
+      <div
+        className="fixed left-1/2 top-1/2 w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-lg border bg-background p-4 shadow-lg"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-base font-semibold">
+            {detail.kind === 'trip' ? 'Rit' : 'Reservering'}
+          </h3>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Sluiten">
+            ✕
+          </Button>
         </div>
-      ))}
-      {cells.map((d, i) => {
-        if (!d) return <div key={`e${i}`} />
-        const key = iso(d)
-        const isToday = key === todayIso
-        return (
-          <div
-            key={key}
-            className={cn(
-              'min-h-20 rounded-lg border bg-card p-1.5 text-xs',
-              isToday && 'border-primary bg-accent/50 ring-1 ring-primary',
+        {detail.kind === 'trip' && detail.trip && (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+            <dt className="text-muted-foreground">Persoon</dt>
+            <dd className="font-medium">{detail.trip.person_name}</dd>
+            <dt className="text-muted-foreground">Auto</dt>
+            <dd className="font-medium">{detail.trip.car_name}</dd>
+            <dt className="text-muted-foreground">Datum</dt>
+            <dd className="tabular-nums">{detail.trip.date.slice(0, 10)}</dd>
+            <dt className="text-muted-foreground">KM</dt>
+            <dd className="tabular-nums">{detail.trip.km}</dd>
+            <dt className="text-muted-foreground">Verbruik</dt>
+            <dd className="tabular-nums">
+              {detail.trip.l_100km_override != null
+                ? `${detail.trip.l_100km_override} L/100km (override)`
+                : `${detail.trip.avg_l_100km.toFixed(1)} L/100km (auto gemiddeld)`}
+            </dd>
+          </dl>
+        )}
+        {detail.kind === 'res' && detail.res && (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+            <dt className="text-muted-foreground">Persoon</dt>
+            <dd className="font-medium">{detail.res.person_name}</dd>
+            <dt className="text-muted-foreground">Auto</dt>
+            <dd className="font-medium">{detail.res.car_name}</dd>
+            <dt className="text-muted-foreground">Van</dt>
+            <dd className="tabular-nums">
+              {detail.res.date_start.slice(0, 10)}
+              {detail.res.start_time ? ` ${detail.res.start_time}` : ''}
+            </dd>
+            <dt className="text-muted-foreground">Tot</dt>
+            <dd className="tabular-nums">
+              {detail.res.date_end.slice(0, 10)}
+              {detail.res.end_time ? ` ${detail.res.end_time}` : ''}
+            </dd>
+            {detail.res.note && (
+              <>
+                <dt className="text-muted-foreground">Notitie</dt>
+                <dd>{detail.res.note}</dd>
+              </>
             )}
-          >
-            <div className="mb-1 font-semibold tabular-nums text-muted-foreground">{d.getDate()}</div>
-            {tripsFor(key).slice(0, 2).map((t) => (
-              <div key={t.id} className="mb-0.5 truncate rounded bg-primary/25 px-1 font-medium text-primary" title={t.person_name}>
-                {t.person_name}
-              </div>
-            ))}
-            {resFor(key).slice(0, 1).map((r) => (
-              <div key={r.id} className="mb-0.5 truncate rounded bg-violet-500/25 px-1 font-medium text-violet-700" title={`Reservering ${r.person_name}: ${r.car_name} (${resLabel(r)})`}>
-                {r.car_name.split(' ')[0]}{r.start_time ? ` ${r.start_time}` : ''}
-              </div>
-            ))}
-          </div>
-        )
-      })}
-    </div>
+          </dl>
+        )}
+      </div>
+    </div>,
+    document.body,
   )
 }
