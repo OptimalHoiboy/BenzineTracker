@@ -81,8 +81,12 @@ export function Calendar({ me }: CalendarProps) {
   const todayIso = iso(today)
   const resFor = (day: string) => reservations.filter((r) => r.date_start.slice(0, 10) <= day && r.date_end.slice(0, 10) >= day)
   const tripsFor = (day: string) => trips.filter((t) => t.date.startsWith(day))
-  const resLabel = (r: Reservation) =>
-    r.start_time ? `${r.date_start.slice(0, 10)} ${r.start_time}${r.end_time ? `–${r.end_time}` : ''}` : r.date_start.slice(0, 10)
+  const resLabel = (r: Reservation) => {
+    const d = r.date_start.slice(0, 10)
+    const end = r.date_end.slice(0, 10)
+    if (!r.start_time) return d === end ? d : `${d} → ${end}`
+    return r.end_time ? `${d} ${r.start_time}–${r.end_time}` : `${d} ${r.start_time}`
+  }
   // Only upcoming reservations (today or later) are useful here.
   const upcoming = reservations.filter((r) => r.date_end.slice(0, 10) >= todayIso)
 
@@ -133,7 +137,7 @@ export function Calendar({ me }: CalendarProps) {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="tabular-nums text-muted-foreground">
-                      {resLabel(r)} → {r.end_time && r.date_end === r.date_start.slice(0, 10) ? r.end_time : r.date_end.slice(0, 10)}
+                      {resLabel(r)}
                     </span>
                     {(isAdmin || r.person_id === me.person.id) && (
                       <>
