@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { CarFront, Check, Droplets, Pencil, Trash2 } from 'lucide-react'
-import { personCarSaldo, tripLiters } from '@/lib/saldo'
+import { personCarSaldo } from '@/lib/saldo'
 import { usePinnedPersons } from '@/hooks/use-pinned'
 import { useDataRefresh, notifyDataChange } from '@/hooks/use-data-refresh'
 
