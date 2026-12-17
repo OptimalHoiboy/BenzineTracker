@@ -255,12 +255,14 @@ export function People({ me }: Props) {
                       s.saldo < 0 ? 'text-destructive' : 'text-primary',
                     )}
                   >
-                    {s.saldo >= 0 ? '+' : ''}
-                    {s.saldo.toFixed(2)} L
+                    <span className="whitespace-nowrap">
+                      {s.saldo >= 0 ? '+' : ''}
+                      {s.saldo.toFixed(2)} L
+                    </span>
                     {s.perCar.length > 1 && (
                       <div className="mt-0.5 space-y-0.5 text-xs font-normal text-muted-foreground">
                         {s.perCar.map((b) => (
-                          <div key={b.name}>
+                          <div key={b.name} className="whitespace-nowrap">
                             {b.name}:{' '}
                             <span className={b.liters < 0 ? 'text-destructive' : 'text-primary'}>
                               {b.liters >= 0 ? '+' : ''}
@@ -275,7 +277,7 @@ export function People({ me }: Props) {
                     {s.avg_consumption != null ? `${s.avg_consumption.toFixed(1)} L/100km` : '—'}
                   </TableCell>
                   <TableCell className="text-right tabular-nums text-muted-foreground">{s.trips}</TableCell>
-                  <TableCell className="tabular-nums text-muted-foreground">
+                  <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
                     {s.last_trip ? s.last_trip.slice(0, 10) : '—'}
                   </TableCell>
                   <TableCell className="text-right">
@@ -298,7 +300,7 @@ export function People({ me }: Props) {
                       <Badge variant="outline">jij</Badge>
                     )}
                   </div>
-                  <div className={cn('shrink-0 font-medium tabular-nums', s.saldo < 0 ? 'text-destructive' : 'text-primary')}>
+                  <div className={cn('shrink-0 whitespace-nowrap font-medium tabular-nums', s.saldo < 0 ? 'text-destructive' : 'text-primary')}>
                     {s.saldo >= 0 ? '+' : ''}
                     {s.saldo.toFixed(2)} L
                   </div>
