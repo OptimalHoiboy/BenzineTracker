@@ -67,16 +67,16 @@ export default function App() {
   return (
     <div className="min-h-screen bg-muted/30">
       <header className="sticky top-0 z-40 border-b-2 border-border bg-background/95 shadow-sm backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-teal-500 shadow-md shadow-primary/30">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:flex-nowrap">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-teal-500 shadow-md shadow-primary/30">
               <Fuel className="h-4 w-4 text-white" />
             </div>
-            <span className="bg-gradient-to-r from-primary to-teal-500 bg-clip-text font-bold tracking-tight text-transparent">
+            <span className="whitespace-nowrap bg-gradient-to-r from-primary to-teal-500 bg-clip-text font-bold tracking-tight text-transparent">
               BenzineTracker
             </span>
           </div>
-          <nav className="flex flex-1 items-center gap-1 overflow-x-auto">
+          <nav className="order-last flex w-full items-center gap-1 overflow-x-auto sm:order-none sm:w-auto sm:flex-1">
             {NAV.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end} className={navClass}>
                 {({ isActive }) => (
@@ -90,7 +90,7 @@ export default function App() {
               </NavLink>
             )}
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2 sm:ml-0">
             <span className="hidden text-sm text-muted-foreground sm:inline">{me.person.name}</span>
             <Button variant="ghost" size="icon" onClick={logout} aria-label="Uitloggen">
               <LogOut className="h-4 w-4" />

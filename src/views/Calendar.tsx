@@ -129,13 +129,13 @@ export function Calendar({ me }: CalendarProps) {
           ) : (
             <div className="grid gap-2">
               {upcoming.map((r) => (
-                <div key={r.id} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <div>
+                <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+                  <div className="min-w-0">
                     <span className="font-medium">{r.car_name}</span>
                     <span className="text-muted-foreground"> · {r.person_name}</span>
                     {r.note && <span className="text-muted-foreground"> · {r.note}</span>}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="tabular-nums text-muted-foreground">
                       {resLabel(r)}
                     </span>
