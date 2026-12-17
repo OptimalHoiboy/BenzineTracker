@@ -18,10 +18,10 @@ export function CarFilter({ cars, selected, onChange }: CarFilterProps) {
       type="button"
       onClick={() => onChange(value)}
       className={cn(
-        'rounded-full border px-3 py-1 text-sm font-medium transition-colors',
+        'rounded-full px-3 py-1 text-sm font-medium transition-colors',
         active
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground',
+          ? 'bg-primary text-primary-foreground'
+          : 'bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground',
       )}
     >
       {label}
