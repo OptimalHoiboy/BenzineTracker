@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '@/api/client'
 import { CarFilter } from '@/components/app/CarFilter'
@@ -12,17 +12,10 @@ import { cn } from '@/lib/utils'
 import type { Reservation } from '@/api/types'
 import { ReservationEditDialog } from '@/views/Admin'
 
-function startOfWeek(d: Date): Date {
+function addMonths(d: Date, n: number): Date {
   const x = new Date(d)
-  const day = (x.getDay() + 6) % 7 // Monday = 0
-  x.setDate(x.getDate() - day)
-  x.setHours(0, 0, 0, 0)
-  return x
-}
-
-function addDays(d: Date, n: number): Date {
-  const x = new Date(d)
-  x.setDate(x.getDate() + n)
+  x.setDate(1)
+  x.setMonth(x.getMonth() + n)
   return x
 }
 
@@ -75,15 +68,14 @@ export function Calendar({ me }: CalendarProps) {
   if (err) return <p className="text-sm text-destructive">{err}</p>
 
   const today = new Date()
-  const weekStart = startOfWeek(anchor)
 
   const nav = (dir: -1 | 1) => {
-    setAnchor(addDays(weekStart, dir * 7))
+    setAnchor(addMonths(anchor, dir))
   }
 
-  const title = `${weekStart.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })} – ${addDays(weekStart, 6).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })}`
+  const title = anchor.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' })
 
-  const todayIso = iso(new Date())
+  const todayIso = iso(today)
   const resFor = (day: string) => reservations.filter((r) => r.date_start.slice(0, 10) <= day && r.date_end.slice(0, 10) >= day)
   const tripsFor = (day: string) => trips.filter((t) => t.date.startsWith(day))
   const resLabel = (r: Reservation) =>
@@ -106,8 +98,8 @@ export function Calendar({ me }: CalendarProps) {
         </div>
       </div>
 
-      <WeekView
-        days={Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))}
+      <MonthView
+        anchor={anchor}
         todayIso={iso(today)}
         tripsFor={tripsFor}
         resFor={resFor}
@@ -177,8 +169,10 @@ export function Calendar({ me }: CalendarProps) {
   )
 }
 
-function WeekView({
-  days,
+/** Maandrooster: 7 kolommen (ma–zo), dagen van de maand; elke chip opent de detail-dialoog.
+ *  Kai-besluit dec 2026: dit is de ENIGE kalenderweergave (week-view verwijderd). */
+function MonthView({
+  anchor,
   todayIso,
   tripsFor,
   resFor,
@@ -186,7 +180,7 @@ function WeekView({
   onOpenTrip,
   onOpenRes,
 }: {
-  days: Date[]
+  anchor: Date
   todayIso: string
   tripsFor: (day: string) => Trip[]
   resFor: (day: string) => Reservation[]
@@ -194,84 +188,61 @@ function WeekView({
   onOpenTrip: (t: Trip) => void
   onOpenRes: (r: Reservation) => void
 }) {
-  // Google Calendar-achtige weekweergave: uurrijen 7:00-22:00.
-  const hours = Array.from({ length: 16 }, (_, i) => i + 7) // 7:00 t/m 22:00
-
-  const resHour = (r: Reservation): number | null =>
-    r.start_time ? parseInt(r.start_time.split(':')[0], 10) : null
+  const year = anchor.getFullYear()
+  const month = anchor.getMonth()
+  const first = new Date(year, month, 1)
+  const startDow = (first.getDay() + 6) % 7
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const cells: (Date | null)[] = []
+  for (let i = 0; i < startDow; i++) cells.push(null)
+  for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d))
+  while (cells.length % 7 !== 0) cells.push(null)
 
   return (
-    <div className="overflow-x-auto rounded-lg border bg-background">
-      <div className="grid min-w-[700px] grid-cols-[3.5rem_repeat(7,1fr)]">
-        {/* Header: lege hoek + dag-namen */}
-        <div className="sticky top-0 z-10 border-b bg-background p-2" />
-        {days.map((d) => {
-          const key = iso(d)
-          const isToday = key === todayIso
-          return (
-            <div
-              key={key}
-              className={cn(
-                'sticky top-0 z-10 border-b border-l p-2 text-center text-xs font-semibold',
-                isToday && 'bg-primary/10 text-primary',
-              )}
-            >
-              {d.toLocaleDateString('nl-NL', { weekday: 'short' })} {d.getDate()}
-            </div>
-          )
-        })}
-
-        {/* rijen per uur */}
-        {hours.map((hour) => (
-          <Fragment key={hour}>
-            <div className="border-t p-1 pr-2 text-right text-[11px] tabular-nums text-muted-foreground">
-              {hour}:00
-            </div>
-            {days.map((d) => {
-              const key = iso(d)
-              const isToday = key === todayIso
-              const events = [
-                // Ritten: datum-only, geen tijd => in elke uur-cel van die dag (compact weergeven)
-                ...tripsFor(key).map((t) => ({ kind: 'trip' as const, id: `t${t.id}`, hour: null as number | null, t })),
-                // Reserveringen: urend gebonden (start_time) of hele dag (null)
-                ...resFor(key).map((r) => ({ kind: 'res' as const, id: `r${r.id}`, hour: resHour(r), r })),
-              ]
-              return (
-                <div
-                  key={`${key}-${hour}`}
-                  className={cn('min-h-10 border-t border-l p-0.5 align-top', isToday && 'bg-primary/5')}
-                >
-                  {events
-                    .filter((e) => e.hour === null || e.hour === hour)
-                    .map((e) =>
-                      e.kind === 'trip' ? (
-                        <button
-                          key={e.id}
-                          type="button"
-                          onClick={() => onOpenTrip(e.t)}
-                          className="mb-0.5 block w-full truncate rounded bg-primary/25 px-1 py-0.5 text-left text-[11px] font-medium text-primary hover:bg-primary/40"
-                          title={`${personName(e.t.person_id)}: ${e.t.km} km`}
-                        >
-                          {personName(e.t.person_id)}
-                        </button>
-                      ) : (
-                        <button
-                          key={e.id}
-                          type="button"
-                          onClick={() => onOpenRes(e.r)}
-                          className="mb-0.5 block w-full truncate rounded bg-violet-500/25 px-1 py-0.5 text-left text-[11px] font-medium text-violet-700 hover:bg-violet-500/40"
-                          title={`Reservering ${e.r.person_name}: ${e.r.car_name}`}
-                        >
-                          {e.r.car_name.split(' ')[0]}
-                        </button>
-                      ),
-                    )}
-                </div>
-              )
-            })}
-          </Fragment>
-        ))}
-      </div>
+    <div className="grid grid-cols-7 gap-1">
+      {['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map((d) => (
+        <div key={d} className="pb-1 text-center text-xs font-medium uppercase text-muted-foreground">
+          {d}
+        </div>
+      ))}
+      {cells.map((d, i) => {
+        if (!d) return <div key={`e${i}`} />
+        const key = iso(d)
+        const isToday = key === todayIso
+        return (
+          <div
+            key={key}
+            className={cn(
+              'min-h-20 rounded-lg border bg-card p-1.5 text-xs',
+              isToday && 'border-primary bg-accent/50 ring-1 ring-primary',
+            )}
+          >
+            <div className="mb-1 font-semibold tabular-nums text-muted-foreground">{d.getDate()}</div>
+            {tripsFor(key).slice(0, 2).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => onOpenTrip(t)}
+                className="mb-0.5 block w-full truncate rounded bg-primary/25 px-1 py-0.5 text-left font-medium text-primary hover:bg-primary/40"
+                title={`${personName(t.person_id)}: ${t.km} km`}
+              >
+                {personName(t.person_id)}
+              </button>
+            ))}
+            {resFor(key).slice(0, 1).map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => onOpenRes(r)}
+                className="mb-0.5 block w-full truncate rounded bg-violet-500/25 px-1 py-0.5 text-left font-medium text-violet-700 hover:bg-violet-500/40"
+                title={`Reservering ${r.person_name}: ${r.car_name}`}
+              >
+                {r.car_name.split(' ')[0]}{r.start_time ? ` ${r.start_time}` : ''}
+              </button>
+            ))}
+          </div>
+        )
+      })}
     </div>
   )
 }
