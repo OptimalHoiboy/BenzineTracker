@@ -131,7 +131,7 @@ export function Dashboard({ me, onReload }: DashboardProps) {
     <div className="grid gap-4">
       <CarFilter cars={me.cars} selected={carFilter} onChange={setCarFilter} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0">
         {shown.map((p) => (
           <SaldoCard
             key={p.id}
@@ -153,7 +153,7 @@ export function Dashboard({ me, onReload }: DashboardProps) {
       <TripForm cars={me.cars} filterCarId={carFilter} onSaved={onReload} />
       <FillingForm cars={me.cars} filterCarId={carFilter} onSaved={onReload} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">

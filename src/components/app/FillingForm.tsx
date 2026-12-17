@@ -62,7 +62,7 @@ export function FillingForm({ cars, filterCarId, onSaved }: FillingFormProps) {
             Kies eerst een specifieke auto hierboven voordat je een tankbeurt invoert.
           </p>
         )}
-        <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-4 [&>*]:min-w-0">
           <div className="space-y-1.5">
             <Label>Auto</Label>
             <div className="flex h-9 items-center rounded-md border border-input bg-muted/50 px-3 text-sm text-muted-foreground">
