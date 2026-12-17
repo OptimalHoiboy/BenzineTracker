@@ -47,7 +47,7 @@ per person, split fairly — no prices, just kilometers and fuel.
 │       ├── plugins/     auth (OIDC / dev cookie)
 │       ├── routes/      me, trips, fillings, reservations, cars, persons, admin, qr, dev-login
 │       └── scripts/     seed
-├── deploy/              systemd, backup, deploy.sh, smoke test
+├── deploy/              systemd, deploy.sh, smoke test
 ├── docs/                API + admin documentation
 └── public/              favicon, robots.txt
 ```
@@ -79,7 +79,7 @@ npm run lint             # eslint
 2. `npm run build` (builds the client into `dist/`).
 3. `npm run server:start` — the API serves `dist/` itself (single process, port 3000).
    redirect URI must be `https://<host>/api/auth/callback`.
-5. `deploy/` contains a systemd unit, deploy script, backup script and smoke test.
+5. `deploy/` contains a systemd unit, deploy script and smoke test.
 
 ## API (summary)
 

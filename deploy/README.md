@@ -11,8 +11,7 @@ Repo: `git@github.com:OptimalHoiboy/BenzineTracker.git` (private, branch `main`)
 |---|---|
 | `benzine.service` | systemd unit (primary way to run the app) |
 | `ecosystem.config.cjs` | pm2 alternative (use either systemd OR pm2) |
-| `deploy.sh` | idempotent deploy: pull → npm ci → migrate/seed → build client → backup → restart |
-| `backup.sh` | SQLite backup to `/home/soft/backups/`, keeps 14 |
+| `deploy.sh` | idempotent deploy: pull → npm ci → migrate/seed → build client → restart |
 | `.env.example` | env template — copy to `server/.env`, chmod 600, never commit real values |
 | `smoke.sh` | curl-based smoke test against a running server |
 | `../docs/api-admin.md` | admin API contract (audit, persons, token, export) |
@@ -43,8 +42,6 @@ cp deploy/.env.example server/.env && chmod 600 server/.env   # fill real secret
 # install systemd unit:
 sudo cp deploy/benzine.service /etc/systemd/system/benzine.service
 sudo systemctl daemon-reload && sudo systemctl enable --now benzine
-# backups cron:
-crontab -e   # add: 0 3 * * * /home/soft/BenzineTracker/deploy/backup.sh >> /home/soft/backups/backup.log 2>&1
 ```
 
 ## Everyday deploy
@@ -57,14 +54,9 @@ deploy/smoke.sh             # verify
 ```
 
 `deploy.sh` does: `git fetch/reset --hard origin/main` → `npm ci` in server/ →
-migrate+seed (if scripts exist) → build client (if present) → DB backup →
+migrate+seed (if scripts exist) → build client (if present) →
 systemctl restart (or pm2 restart). It never overwrites an existing `server/.env`.
 
-## Backup / restore
-
-- Backup: `deploy/backup.sh` → `/home/soft/backups/benzine-<UTCts>.db`, keeps last 14.
-  Cron line: `0 3 * * * /home/soft/BenzineTracker/deploy/backup.sh >> /home/soft/backups/backup.log 2>&1`
-- Restore: `sudo systemctl stop benzine && cp /home/soft/backups/benzine-<ts>.db <DB_PATH> && sudo systemctl start benzine`
 
 ## Rollback
 
@@ -74,7 +66,7 @@ git log --oneline            # pick last good commit
 git reset --hard <commit>
 deploy/deploy.sh --no-restart && sudo systemctl restart benzine
 ```
-DB is not versioned with git — restore from backup if a migration broke data.
+DB is not versioned with git — VM-level backups (Proxmox) are the restore path.
 
 ## Troubleshooting
 
