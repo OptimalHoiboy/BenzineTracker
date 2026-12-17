@@ -56,7 +56,6 @@ if [[ -d "$REPO_DIR/client" && -f "$REPO_DIR/client/package.json" ]]; then
   npm run build
 fi
 
-fi
 
 # 7. Restart service
 if [[ "${1:-}" != "--no-restart" ]]; then
