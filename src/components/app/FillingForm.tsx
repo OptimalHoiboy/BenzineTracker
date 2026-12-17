@@ -18,7 +18,8 @@ interface FillingFormProps {
 
 /** Eenvoudige tankbeurt-invoer: liters + datum. De auto volgt de filter pills. */
 export function FillingForm({ cars, filterCarId, onSaved }: FillingFormProps) {
-  const carId = filterCarId === ALL_CARS ? String(cars[0]?.id ?? '') : filterCarId
+  const allCars = filterCarId === ALL_CARS
+  const carId = allCars ? '' : filterCarId
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [liters, setLiters] = useState('')
   const [busy, setBusy] = useState(false)
@@ -26,6 +27,7 @@ export function FillingForm({ cars, filterCarId, onSaved }: FillingFormProps) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (allCars) return // bij 'Alle auto's' is niet duidelijk welke auto — form is geblokkeerd
     if (!carId || !liters) return
     setBusy(true)
     setMsg(null)
@@ -55,16 +57,21 @@ export function FillingForm({ cars, filterCarId, onSaved }: FillingFormProps) {
         </CardTitle>
       </CardHeader>
       <CardContent>
+        {allCars && (
+          <p className="mb-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
+            Kies eerst een specifieke auto hierboven voordat je een tankbeurt invoert.
+          </p>
+        )}
         <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <div className="space-y-1.5">
             <Label>Auto</Label>
             <div className="flex h-9 items-center rounded-md border border-input bg-muted/50 px-3 text-sm text-muted-foreground">
-              {cars.find((c) => String(c.id) === carId)?.name ?? '—'}
+              {allCars ? '— kies een auto —' : cars.find((c) => String(c.id) === carId)?.name ?? '—'}
             </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="filling-date">Datum</Label>
-            <Input id="filling-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <Input id="filling-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required disabled={allCars} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="filling-liters">Liters</Label>
@@ -77,11 +84,12 @@ export function FillingForm({ cars, filterCarId, onSaved }: FillingFormProps) {
               value={liters}
               onChange={(e) => setLiters(e.target.value)}
               required
+              disabled={allCars}
             />
           </div>
           <div className="flex items-end">
-            <Button type="submit" className="w-full" disabled={busy || !carId || !liters}>
-              {busy ? 'Bezig…' : 'Opslaan'}
+            <Button type="submit" className="w-full" disabled={busy || !carId || !liters || allCars}>
+              {busy ? 'Bezig…' : allCars ? 'Kies eerst een auto' : 'Opslaan'}
             </Button>
           </div>
           {msg && (
