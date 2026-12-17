@@ -5,7 +5,16 @@ import { saldoForPerson, canEditOwnRow, ensureToken, personByToken, regenerateTo
 
 process.env.DEV_MODE = '1'
 
-const inMemory = () => createApp(':memory:')
+// Test fixture: the schema no longer seeds persons (that caused duplicate
+// OIDC users in production), so tests create their own rows. Person 1 = admin
+// 'Kai', person 2 = regular user — the ids the tests below reference.
+const inMemory = async () => {
+  const created = await createApp(':memory:')
+  created.db
+    .prepare("INSERT INTO persons (id, name, is_admin) VALUES (1, 'Kai', 1), (2, 'Zusje', 0)")
+    .run()
+  return created
+}
 
 test('saldo: 100km at 5.5 l/100km + 10L filled = 4.5', async () => {
   const { db } = await inMemory()
