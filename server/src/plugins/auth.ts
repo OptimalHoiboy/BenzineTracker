@@ -43,16 +43,24 @@ export async function setupAuth(app: Express, db: Db): Promise<void> {
     )
   }
 
-  app.use(auth({
+  // App-external base URL (where browsers reach us), e.g. https://benzine.kaisystems.nl.
+  // express-openid-connect mounts /login /logout /callback under this base;
+  // the OIDC redirect URI must match exactly: ${APP_BASE_URL}/callback
+  const appBase = process.env.APP_BASE_URL || ''
+  const authMiddleware = auth({
     authRequired: false, // API returns 401 JSON; frontend shows its Login view
     issuerBaseURL: config.authentikIssuer,
     clientID: config.clientId,
     clientSecret: config.clientSecret,
     secret: config.sessionSecret,
-    baseURL: '/api/auth',
+    baseURL: appBase || undefined,
     routes: { callback: '/callback' },
     authorizationParams: { scope: 'openid profile email groups' },
-  }))
+  })
+  // Mount the OIDC routes under BOTH /api/auth/* (what the frontend calls) and
+  // the root paths (what the Authentik redirect URI uses), so either works.
+  app.use('/api/auth', authMiddleware)
+  app.use(authMiddleware)
 
   app.use((req: Request, _res: Response, next: NextFunction) => {
     const oidc = (req as Request & { oidc?: { isAuthenticated(): boolean; user?: Record<string, unknown> } }).oidc
