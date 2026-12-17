@@ -22,7 +22,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   cn(
     'whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200',
     isActive
-      ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30 ring-2 ring-primary/40 ring-offset-1 ring-offset-background'
+      ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30'
       : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
   )
 
