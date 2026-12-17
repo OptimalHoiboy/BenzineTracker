@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Fuel, Loader2 } from 'lucide-react'
+import { Fuel, Loader2, UserPlus } from 'lucide-react'
 import type { Person } from '@/api/types'
 
 export function Login() {
@@ -18,6 +18,31 @@ export function Login() {
       })
       .catch(() => setErr('Geen verbinding met de server.'))
   }, [])
+
+  const [newName, setNewName] = useState('')
+  const [creating, setCreating] = useState(false)
+
+  const createPerson = async () => {
+    const name = newName.trim()
+    if (!name || creating) return
+    setCreating(true)
+    setErr(null)
+    try {
+      const res = await fetch('/api/auth/dev/persons', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      })
+      if (!res.ok) throw new Error((await res.json()).error || String(res.status))
+      const { person } = await res.json()
+      setPersons((prev) => [...(prev ?? []), person])
+      setNewName('')
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCreating(false)
+    }
+  }
 
   const login = async (id: number) => {
     setBusy(id)
@@ -62,7 +87,20 @@ export function Login() {
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
           ) : (
-            persons.map((p) => (
+            <>
+              <div className="flex gap-2">
+                <input
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && createPerson()}
+                  placeholder="Nieuwe testgebruiker…"
+                  className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                />
+                <Button size="sm" variant="outline" onClick={createPerson} disabled={creating || !newName.trim()}>
+                  <UserPlus className="mr-1 h-4 w-4" /> Maak
+                </Button>
+              </div>
+              {persons.map((p) => (
               <Button
                 key={p.id}
                 size="lg"
@@ -71,10 +109,11 @@ export function Login() {
                 disabled={busy !== null}
                 className="shadow-sm"
               >
-                {busy === p.id ? 'Bezig…' : p.name}
-                {p.is_admin ? ' · admin' : ''}
-              </Button>
-            ))
+                  {busy === p.id ? 'Bezig…' : p.name}
+                  {p.is_admin ? ' · admin' : ''}
+                </Button>
+              ))}
+            </>
           )}
         </CardContent>
       </Card>
