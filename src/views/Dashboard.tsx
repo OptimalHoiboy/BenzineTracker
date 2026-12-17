@@ -4,7 +4,8 @@ import type { Filling, MeResponse, Person, Trip } from '@/api/types'
 import { SaldoCard } from '@/components/app/SaldoCard'
 import { TripForm } from '@/components/app/TripForm'
 import { FillingForm } from '@/components/app/FillingForm'
-import { CarFilter, ALL_CARS } from '@/components/app/CarFilter'
+import { CarFilter } from '@/components/app/CarFilter'
+import { ALL_CARS, useCarFilter } from '@/components/app/use-car-filter'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,8 +19,6 @@ interface DashboardProps {
   onReload: () => void
 }
 
-const CAR_FILTER_KEY = '***'
-
 export function Dashboard({ me, onReload }: DashboardProps) {
   const [trips, setTrips] = useState<Trip[]>([])
   const [fillings, setFillings] = useState<Filling[]>([])
@@ -29,14 +28,7 @@ export function Dashboard({ me, onReload }: DashboardProps) {
   const [editKm, setEditKm] = useState<string>('')
   const [editL100, setEditL100] = useState<string>('')
   const { isPinned, toggle } = usePinnedPersons()
-  const [carFilter, setCarFilter] = useState<string>(
-    () => localStorage.getItem(CAR_FILTER_KEY) ?? ALL_CARS,
-  )
-
-  const selectCarFilter = (v: string) => {
-    setCarFilter(v)
-    localStorage.setItem(CAR_FILTER_KEY, v)
-  }
+  const [carFilter, setCarFilter] = useCarFilter()
 
   const load = useCallback(async () => {
     try {
@@ -119,7 +111,7 @@ export function Dashboard({ me, onReload }: DashboardProps) {
 
   return (
     <div className="grid gap-4">
-      <CarFilter cars={me.cars} selected={carFilter} onChange={selectCarFilter} />
+      <CarFilter cars={me.cars} selected={carFilter} onChange={setCarFilter} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {shown.map((p) => (
@@ -139,8 +131,8 @@ export function Dashboard({ me, onReload }: DashboardProps) {
           : 'Saldo, ritten en kalender zijn gefilterd op de gekozen auto.'}
       </p>
 
-      <TripForm cars={me.cars} defaultCarId={carFilter === ALL_CARS ? '' : carFilter} onSaved={onReload} />
-      <FillingForm cars={me.cars} me={me} onSaved={onReload} />
+      <TripForm cars={me.cars} filterCarId={carFilter} onSaved={onReload} />
+      <FillingForm cars={me.cars} me={me} filterCarId={carFilter} onSaved={onReload} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

@@ -3,31 +3,26 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PlusCircle } from 'lucide-react'
 import type { Car } from '@/api/types'
-
-const LAST_CAR_KEY = '***'
+import { ALL_CARS } from '@/components/app/use-car-filter'
 
 interface TripFormProps {
   cars: Car[]
-  defaultCarId: string
+  /** Auto uit de gedeelde filter; bij 'all' = eerste auto. */
+  filterCarId: string
   onSaved: () => void
 }
 
-/** Rit-formulier: geen "wie"-veld (altijd ingelogde persoon), datum default vandaag. */
-export function TripForm({ cars, defaultCarId, onSaved }: TripFormProps) {
-  const [carId, setCarId] = useState<string>(defaultCarId || String(cars[0]?.id ?? ''))
+/** Rit-formulier: geen "wie"-veld (altijd ingelogde persoon), geen auto-keuze
+ *  meer — de auto volgt de filter pills boven de view. Datum default vandaag. */
+export function TripForm({ cars, filterCarId, onSaved }: TripFormProps) {
+  const carId = filterCarId === ALL_CARS ? String(cars[0]?.id ?? '') : filterCarId
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [km, setKm] = useState('')
   const [override, setOverride] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-
-  const selectCar = (v: string) => {
-    setCarId(v)
-    localStorage.setItem(LAST_CAR_KEY, v)
-  }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -68,21 +63,12 @@ export function TripForm({ cars, defaultCarId, onSaved }: TripFormProps) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <div className="space-y-1.5">
             <Label>Auto</Label>
-            <Select value={carId} onValueChange={selectCar}>
-              <SelectTrigger>
-                <SelectValue placeholder="Kies auto" />
-              </SelectTrigger>
-              <SelectContent>
-                {cars.map((c) => (
-                  <SelectItem key={c.id} value={String(c.id)}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex h-9 items-center rounded-md border border-input bg-muted/50 px-3 text-sm text-muted-foreground">
+              {selCar ? selCar.name : '—'}
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="tf-date">Datum</Label>

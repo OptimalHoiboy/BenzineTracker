@@ -5,31 +5,24 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Droplets } from 'lucide-react'
-
-const LAST_CAR_KEY = '***'
+import { ALL_CARS } from '@/components/app/use-car-filter'
 
 interface FillingFormProps {
   cars: Car[]
   me: MeResponse
+  /** Auto uit de gedeelde filter; bij 'all' = eerste auto. */
+  filterCarId: string
   onSaved: () => void
 }
 
-/** Eenvoudige tankbeurt-invoer: liters + auto + datum. */
-export function FillingForm({ cars, me, onSaved }: FillingFormProps) {
-  const [carId, setCarId] = useState<string>(
-    String(Number(localStorage.getItem(LAST_CAR_KEY)) || cars[0]?.id || ''),
-  )
+/** Eenvoudige tankbeurt-invoer: liters + datum. De auto volgt de filter pills. */
+export function FillingForm({ cars, me, filterCarId, onSaved }: FillingFormProps) {
+  const carId = filterCarId === ALL_CARS ? String(cars[0]?.id ?? '') : filterCarId
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [liters, setLiters] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-
-  const selectCar = (v: string) => {
-    setCarId(v)
-    localStorage.setItem(LAST_CAR_KEY, v)
-  }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -64,18 +57,9 @@ export function FillingForm({ cars, me, onSaved }: FillingFormProps) {
         <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <div className="space-y-1.5">
             <Label>Auto</Label>
-            <Select value={carId} onValueChange={selectCar}>
-              <SelectTrigger>
-                <SelectValue placeholder="Kies auto" />
-              </SelectTrigger>
-              <SelectContent>
-                {cars.map((c) => (
-                  <SelectItem key={c.id} value={String(c.id)}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex h-9 items-center rounded-md border border-input bg-muted/50 px-3 text-sm text-muted-foreground">
+              {cars.find((c) => String(c.id) === carId)?.name ?? '—'}
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="filling-date">Datum</Label>

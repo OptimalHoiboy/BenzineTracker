@@ -10,7 +10,7 @@ interface CarFilterProps {
   onChange: (v: string) => void
 }
 
-/** Pills-balk bovenaan het dashboard: Alle auto's + één pill per auto. */
+/** Pills-balk bovenaan de views: "Alle auto's" + één pill per auto. */
 export function CarFilter({ cars, selected, onChange }: CarFilterProps) {
   const pill = (value: string, label: string, active: boolean) => (
     <button

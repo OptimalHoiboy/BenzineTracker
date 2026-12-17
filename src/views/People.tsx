@@ -4,7 +4,8 @@ import { api } from '@/api/client'
 import type { Filling, MeResponse, Person, Trip } from '@/api/types'
 import { copyText } from '@/lib/clipboard'
 import { averageCarSaldo, personCarSaldo, personSaldo, tripLiters } from '@/lib/saldo'
-import { CarFilter, ALL_CARS } from '@/components/app/CarFilter'
+import { CarFilter } from '@/components/app/CarFilter'
+import { ALL_CARS, useCarFilter } from '@/components/app/use-car-filter'
 import { usePinnedPersons } from '@/hooks/use-pinned'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -50,7 +51,7 @@ export function People({ me }: Props) {
   const [summaries, setSummaries] = useState<PersonSummary[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const { isPinned, toggle } = usePinnedPersons()
-  const [carFilter, setCarFilter] = useState<string>(() => localStorage.getItem('bt.carFilter') ?? ALL_CARS)
+  const [carFilter, setCarFilter] = useCarFilter()
   const carIds = me.cars.map((c) => c.id)
   const [qrDialog, setQrDialog] = useState<{ name: string; url: string } | null>(null)
   const [copied, setCopied] = useState(false)
@@ -145,14 +146,9 @@ export function People({ me }: Props) {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  const selectCarFilter = (v: string) => {
-    setCarFilter(v)
-    localStorage.setItem('bt.carFilter', v)
-  }
-
   return (
     <div className="grid gap-4">
-      <CarFilter cars={me.cars} selected={carFilter} onChange={selectCarFilter} />
+      <CarFilter cars={me.cars} selected={carFilter} onChange={setCarFilter} />
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">

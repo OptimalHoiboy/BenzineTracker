@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { api } from '@/api/client'
-import { CarFilter, ALL_CARS } from '@/components/app/CarFilter'
+import { CarFilter } from '@/components/app/CarFilter'
+import { ALL_CARS, useCarFilter } from '@/components/app/use-car-filter'
 import type { MeResponse, Person, Trip } from '@/api/types'
 import { ReservationForm } from '@/components/app/ReservationForm'
 import { Button } from '@/components/ui/button'
@@ -39,7 +40,6 @@ interface CalendarProps {
   me: MeResponse
 }
 
-const CAR_FILTER_KEY = '***'
 function carFilterParam(v: string | null): string {
   if (!v || v === ALL_CARS) return ''
   return `&car_id=${v}`
@@ -52,7 +52,7 @@ export function Calendar({ me }: CalendarProps) {
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [persons, setPersons] = useState<Person[]>([])
   const [err, setErr] = useState<string | null>(null)
-  const [carFilter, setCarFilter] = useState<string>(() => localStorage.getItem('bt.carFilter') ?? ALL_CARS)
+  const [carFilter, setCarFilter] = useCarFilter()
   const [editRes, setEditRes] = useState<Reservation | null>(null)
   const isAdmin = me.person.is_admin
 
@@ -107,14 +107,9 @@ export function Calendar({ me }: CalendarProps) {
   // Only upcoming reservations (today or later) are useful here.
   const upcoming = reservations.filter((r) => r.date_end.slice(0, 10) >= todayIso)
 
-  const selectCarFilter = (v: string) => {
-    setCarFilter(v)
-    localStorage.setItem('bt.carFilter', v)
-  }
-
   return (
     <div className="grid gap-4">
-      <CarFilter cars={me.cars} selected={carFilter} onChange={selectCarFilter} />
+      <CarFilter cars={me.cars} selected={carFilter} onChange={setCarFilter} />
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-semibold capitalize">{title}</h2>
