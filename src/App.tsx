@@ -36,8 +36,15 @@ export default function App() {
   }
 
   // The QR page is public by design: the token is the credential, no login needed.
-  const isQrRoute = location.pathname.startsWith("/qr/")
-  if (isQrRoute) return <QrPage />
+  // Render it outside the auth guards, but still inside a Routes wrapper so
+  // useParams() gets its Route context (a bare <QrPage /> would see token=undefined).
+  if (location.pathname.startsWith('/qr/')) {
+    return (
+      <Routes>
+        <Route path="/qr/:token" element={<QrPage />} />
+      </Routes>
+    )
+  }
 
   if (error) {
     return (
