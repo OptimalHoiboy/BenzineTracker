@@ -48,11 +48,11 @@ else
   log "no seed script; skipping"
 fi
 
-# 5. Build frontend if present (static dist served by express or nginx)
-if [[ -d "$REPO_DIR/client" && -f "$REPO_DIR/client/package.json" ]]; then
-  log "building client"
-  cd "$REPO_DIR/client"
-  npm ci
+# 5. Build frontend (repo root is the frontend; Express serves dist/ itself)
+if [[ -f "$REPO_DIR/package.json" ]]; then
+  log "building frontend"
+  cd "$REPO_DIR"
+  npm ci --no-audit --no-fund
   npm run build
 fi
 
