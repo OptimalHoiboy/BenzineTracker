@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Badge } from '@/components/ui/badge'
+
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -24,6 +24,7 @@ export function QrPage() {
   const [carId, setCarId] = useState('')
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [km, setKm] = useState('')
+  const [override, setOverride] = useState('')
   const [liters, setLiters] = useState('')
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -65,7 +66,13 @@ export function QrPage() {
     try {
       const isTrip = km !== ''
       const body = isTrip
-        ? { car_id: Number(carId), date, km: Number(km) }
+        ? {
+            car_id: Number(carId),
+            date,
+            km: Number(km),
+            // Only send the override when it parses to a positive number.
+            ...(override !== '' && Number(override) > 0 ? { l_100km_override: Number(override) } : {}),
+          }
         : { car_id: Number(carId), date, liters: Number(liters) }
       const res = await fetch(`/api/qr/${token}/${isTrip ? 'trips' : 'fillings'}`, {
         method: 'POST',
@@ -76,6 +83,7 @@ export function QrPage() {
       const d = await res.json()
       setMsg({ ok: true, text: `Opgeslagen — saldo nu ${d.saldo_liters.toFixed(2)} L` })
       setKm('')
+      setOverride('')
       setLiters('')
       load()
     } catch (e) {
@@ -135,6 +143,18 @@ export function QrPage() {
             <div className="space-y-1.5">
               <Label htmlFor="qr-km">KM (rit)</Label>
               <Input id="qr-km" type="number" min="0" step="0.1" placeholder="rit" value={km} onChange={(e) => setKm(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="qr-override">l/100km (optioneel)</Label>
+              <Input
+                id="qr-override"
+                type="number"
+                min="0"
+                step="0.1"
+                placeholder="bijv. 6.5"
+                value={override}
+                onChange={(e) => setOverride(e.target.value)}
+              />
             </div>
             <div className="col-span-2 space-y-1.5">
               <Label htmlFor="qr-liters">Liters (tank)</Label>

@@ -35,6 +35,10 @@ export default function App() {
     window.location.href = '/'
   }
 
+  // The QR page is public by design: the token is the credential, no login needed.
+  const isQrRoute = location.pathname.startsWith("/qr/")
+  if (isQrRoute) return <QrPage />
+
   if (error) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4">
