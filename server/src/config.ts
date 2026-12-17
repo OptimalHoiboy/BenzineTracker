@@ -14,7 +14,7 @@ export const config = {
     return devModeValues.includes(String(process.env.DEV_MODE || '').toLowerCase())
   },
   get authentikIssuer(): string {
-    return process.env.AUTHENTIK_ISSUER || 'https://auth.kaisystems.nl'
+    return process.env.AUTHENTIK_ISSUER || ''
   },
   get adminGroup(): string {
     return process.env.ADMIN_GROUP || 'benzine-admins'

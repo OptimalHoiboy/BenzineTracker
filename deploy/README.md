@@ -2,8 +2,8 @@
 
 Fuel-cost splitting app for two household users / two cars.
 Stack: Express + better-sqlite3 (backend `server/`), React/Vite (frontend `client/`),
-Authentik OIDC (auth.kaisystems.nl). Production VM: **10.50.3.37** (user `soft`).
-Repo: `git@github.com:OptimalHoiboy/BenzineTracker.git` (private, branch `main`).
+Authentik OIDC (auth.example.com).
+Repo: `git@github.com:OptimalHoiboy/BenzineTracker.git` (branch `main`).
 
 ## Layout of deploy/
 
@@ -24,17 +24,17 @@ Repo: `git@github.com:OptimalHoiboy/BenzineTracker.git` (private, branch `main`)
 | `DB_PATH` | `./data/benzine.sqlite` | SQLite file |
 | `AUTHENTIK_CLIENT_ID` | — | from Authentik, share out-of-band |
 | `AUTHENTIK_CLIENT_SECRET` | — | secret; never in git/chat |
-| `AUTHENTIK_ISSUER` | `https://auth.kaisystems.nl` | OIDC issuer |
+| `AUTHENTIK_ISSUER` | `https://auth.example.com` | OIDC issuer |
 | `SESSION_SECRET` | `openssl rand -hex 32` | session cookie signing |
 | `DEV_MODE` | `false` | `true` enables cookie bypass **dev only** |
 | `ADMIN_GROUP` | `benzine-admins` | Authentik group granting admin |
 
-Redirect URI to register in Authentik: `https://benzine.kaisystems.nl/api/auth/callback`.
+Redirect URI to register in Authentik: `https://benzine.example.com/api/auth/callback`.
 
 ## First-time VM setup (one-off)
 
 ```bash
-ssh soft@10.50.3.37
+ssh youruser@your-server
 # node v26 (nvm) + git + libatomic1 already installed; symlinks /usr/local/bin/{node,npm,npx}
 git clone git@github.com:OptimalHoiboy/BenzineTracker.git ~/BenzineTracker   # needs deploy key access
 cd ~/BenzineTracker
@@ -47,7 +47,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now benzine
 ## Everyday deploy
 
 ```bash
-ssh soft@10.50.3.37
+ssh youruser@your-server
 cd ~/BenzineTracker && git pull
 deploy/deploy.sh            # idempotent; safe to re-run
 deploy/smoke.sh             # verify

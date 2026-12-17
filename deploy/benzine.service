@@ -5,10 +5,10 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=soft
-Group=soft
-WorkingDirectory=/home/soft/BenzineTracker/server
-EnvironmentFile=/home/soft/BenzineTracker/server/.env
+User=benzine
+Group=benzine
+WorkingDirectory=/opt/benzinetracker/server
+EnvironmentFile=/opt/benzinetracker/server/.env
 # nvm-installed node is symlinked into /usr/local/bin, but be explicit:
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 ExecStart=/usr/bin/env node --env-file-if-exists=.env src/index.ts
@@ -18,7 +18,7 @@ RestartSec=5
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
-ReadWritePaths=/home/soft/BenzineTracker/server /home/soft/backups
+ReadWritePaths=/opt/benzinetracker/server /var/backups/benzinetracker
 
 [Install]
 WantedBy=multi-user.target

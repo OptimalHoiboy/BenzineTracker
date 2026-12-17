@@ -6,7 +6,7 @@ module.exports = {
   apps: [
     {
       name: 'benzine',
-      cwd: '/home/soft/BenzineTracker/server',
+      cwd: '/opt/benzinetracker/server',
       script: 'server.js',
       env: {
         NODE_ENV: 'production',

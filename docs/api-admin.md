@@ -1,6 +1,6 @@
 # Admin API — expected endpoints (contract for backend agent)
 
-Base: same origin as the app (e.g. `https://benzine.kaisystems.nl`). All admin
+Base: same origin as the app (e.g. `https://benzine.example.com`). All admin
 endpoints require an authenticated session whose Authentik group claims include
 the `ADMIN_GROUP` (`benzine-admins` by default). Non-admins get `403`.
 

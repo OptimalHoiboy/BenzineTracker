@@ -3,7 +3,7 @@
 # Usage: deploy/deploy.sh [--no-restart]
 set -euo pipefail
 
-REPO_DIR="${REPO_DIR:-/home/soft/BenzineTracker}"
+REPO_DIR="${REPO_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 SERVER_DIR="$REPO_DIR/server"
 ENV_FILE="$SERVER_DIR/.env"
 SERVICE="benzine.service"

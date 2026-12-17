@@ -19,7 +19,7 @@ declare global {
 export const DEV_COOKIE = 'bt_dev_person'
 
 export async function setupAuth(app: Express, db: Db): Promise<void> {
-  app.set('trust proxy', 1) // behind reverse proxy (benzine.kaisystems.nl)
+  app.set('trust proxy', 1) // behind a reverse proxy
 
   if (config.devMode) {
     app.use((req: Request, _res: Response, next: NextFunction) => {
@@ -43,7 +43,7 @@ export async function setupAuth(app: Express, db: Db): Promise<void> {
     )
   }
 
-  // App-external base URL (where browsers reach us), e.g. https://benzine.kaisystems.nl.
+  // App-external base URL (where browsers reach us), e.g. https://benzine.example.com.
   // express-openid-connect mounts /login /logout /callback under this base;
   // the OIDC redirect URI must match exactly: ${APP_BASE_URL}/callback
   const appBase = process.env.APP_BASE_URL || ''
