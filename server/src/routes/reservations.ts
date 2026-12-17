@@ -53,7 +53,7 @@ export function registerReservations(app: Express, db: Db): void {
       throw badRequest('end_time must be >= start_time')
     }
     if (!getCar(db, carId)) throw badRequest('unknown car_id')
-    const overlap = findOverlappingReservation(db, carId, start, end)
+    const overlap = findOverlappingReservation(db, carId, start, end, startTime, endTime)
     if (overlap) {
       res.status(409).json({ error: 'reservation overlaps an existing one for this car', conflicting_id: overlap.id })
       return
@@ -88,11 +88,9 @@ export function registerReservations(app: Express, db: Db): void {
       throw badRequest('end_time must be >= start_time')
     }
     if (!getCar(db, carId)) throw badRequest('unknown car_id')
-    // Re-check overlap, excluding this reservation itself.
-    const overlap = db
-      .prepare('SELECT id FROM reservations WHERE car_id = ? AND id != ? AND date_start <= ? AND date_end >= ?')
-      .get(carId, row.id, end, start) as { id: number } | undefined
-    if (overlap) {
+    // Re-check overlap, excluding this reservation itself (tijden tellen mee: zie helper).
+    const overlap = findOverlappingReservation(db, carId, start, end, startTime, endTime)
+    if (overlap && overlap.id !== row.id) {
       res.status(409).json({ error: 'reservation overlaps an existing one for this car', conflicting_id: overlap.id })
       return
     }

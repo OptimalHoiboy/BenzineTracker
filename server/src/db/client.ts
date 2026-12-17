@@ -208,10 +208,39 @@ export function insertReservation(
   return Number(info.lastInsertRowid)
 }
 
-export function findOverlappingReservation(db: Db, carId: number, start: string, end: string): { id: number } | undefined {
-  return db.prepare(
-    'SELECT id FROM reservations WHERE car_id = ? AND date_start <= ? AND date_end >= ?',
-  ).get(carId, end, start) as { id: number } | undefined
+/** Overlap-detectie voor reserveringen. Regel (Kai, dec 2026): twee reserveringen
+ *  van dezelfde auto op dezelfde dag mogen naast elkaar bestaan zodra hun tijden elkaar
+ *  niet raken. Alleen als BEIDE bokingen urend gebonden zijn (start_time én end_time)
+ *  tellen tijden voor de overlap; een reservering zonder tijd (hele dag) blokkeert
+ *  de dag zoals eerder. */
+export function findOverlappingReservation(
+  db: Db,
+  carId: number,
+  start: string,
+  end: string,
+  startTime?: string | null,
+  endTime?: string | null,
+): { id: number } | undefined {
+  const timed = !!startTime && !!endTime
+  const rows = db
+    .prepare('SELECT id, start_time, end_time FROM reservations WHERE car_id = ? AND date_start <= ? AND date_end >= ?')
+    .all(carId, end, start) as { id: number; start_time: string | null; end_time: string | null }[]
+  for (const r of rows) {
+    if (!timed) return r // bestaande gedrag: zonder tijd = hele dag, blokkeert altijd
+    const otherTimed = !!r.start_time && !!r.end_time
+    if (!otherTimed) return r // bestaande reservering is hele-dag => conflict
+    // Beide urend gebonden: alleen een conflict als de tijdvensters elkaar raken.
+    const [sh, sm] = (startTime as string).split(':').map(Number)
+    const [eh, em] = (endTime as string).split(':').map(Number)
+    const [osh, osm] = r.start_time!.split(':').map(Number)
+    const [oeh, oem] = r.end_time!.split(':').map(Number)
+    const newS = sh * 60 + sm
+    const newE = eh * 60 + em
+    const oldS = osh * 60 + osm
+    const oldE = oeh * 60 + oem
+    if (newS < oldE && oldS < newE) return r
+  }
+  return undefined
 }
 
 export function deleteReservation(db: Db, id: number): void {

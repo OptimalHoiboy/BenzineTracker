@@ -76,6 +76,41 @@ test('reservations: hourly same-day booking roundtrip + time validation', async 
   db.close()
 })
 
+test('reservations: same-day bookings allowed when times do not overlap', async () => {
+  const { app, db } = await inMemory()
+  const srv = app.listen(0)
+  srv.keepAliveTimeout = 1
+  srv.headersTimeout = 2000
+  await new Promise((r) => srv.once('listening', r))
+  const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`
+  const login = await fetch(`${base}/api/auth/dev/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ person_id: 1 }),
+  })
+  const cookie = (login.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).join('; ')
+  const hdr = { 'content-type': 'application/json', cookie }
+  const day = new Date(Date.now() + 86400e3).toISOString().slice(0, 10)
+  const post = (body: object) => fetch(`${base}/api/reservations`, { method: 'POST', headers: hdr, body: JSON.stringify(body) })
+  // Eerste boeking: ochtend 9:00-12:00
+  const first = await post({ car_id: 1, date_start: day, date_end: day, start_time: '09:00', end_time: '12:00', note: 'ochtend' })
+  assert.strictEqual(first.status, 201)
+  // Zelfde dag, andere auto: mag altijd
+  const otherCar = await post({ car_id: 2, date_start: day, date_end: day, start_time: '10:00', end_time: '11:00' })
+  assert.strictEqual(otherCar.status, 201)
+  // Zelfde dag, zelfde auto, NIET-overlappende tijd (13:00-15:00): moet nu worden toegestaan
+  const disjoint = await post({ car_id: 1, date_start: day, date_end: day, start_time: '13:00', end_time: '15:00', note: 'middag' })
+  assert.strictEqual(disjoint.status, 201)
+  // Zelfde dag, zelfde auto, OVERLAPPENDE tijd (11:00-13:30 raakt beide): 409
+  const clash = await post({ car_id: 1, date_start: day, date_end: day, start_time: '11:00', end_time: '13:30' })
+  assert.strictEqual(clash.status, 409)
+  // Hele-dag boeking (geen tijd) op dezelfde dag: conflict zoals eerder (409)
+  const allDay = await post({ car_id: 1, date_start: day, date_end: day })
+  assert.strictEqual(allDay.status, 409)
+  srv.close()
+  db.close()
+})
+
 test('QR tokens: valid resolves, invalid does not; regenerate invalidates old', async () => {
   const { db } = await inMemory()
   const t1 = ensureToken(db, 1)
