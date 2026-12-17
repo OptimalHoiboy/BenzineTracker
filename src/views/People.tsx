@@ -155,6 +155,65 @@ export function People({ me }: Props) {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  /** De actieknoppen per persoon — gedeeld door de tabel (desktop) en de mobiel-kaarten. */
+  const actionButtons = (s: PersonSummary) => (
+    <>
+      <Button
+        variant={isPinned(s.person.id) ? 'default' : 'outline'}
+        size="sm"
+        disabled={s.person.id === me.person.id}
+        title={s.person.id === me.person.id ? 'Je kunt jezelf niet pinnen' : isPinned(s.person.id) ? 'Verwijder pin' : 'Pin op dashboard'}
+        onClick={() => toggle(s.person.id)}
+      >
+        {s.person.id === me.person.id ? (
+          <Badge variant="outline">jij</Badge>
+        ) : isPinned(s.person.id) ? (
+          <><PinOff className="h-3.5 w-3.5" /> Gepind</>
+        ) : (
+          <><Pin className="h-3.5 w-3.5" /> Pin</>
+        )}
+      </Button>
+      {isAdmin && (
+        <>
+          <Button variant="outline" size="sm" onClick={() => toggleAdmin(s.person)}>
+            {s.person.is_admin ? (
+              <><ShieldOff className="h-3.5 w-3.5" /> Maken</>
+            ) : (
+              <><ShieldCheck className="h-3.5 w-3.5" /> Admin</>
+            )}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!!activeTokens[s.person.id]}
+            title={activeTokens[s.person.id] ? 'Er is al een actieve QR-code — trek die eerst in om een nieuwe te maken' : 'Maak een QR-code'}
+            onClick={() => openQr(s.person)}
+          >
+            <QrCode className="h-3.5 w-3.5" /> Maak QR
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!activeTokens[s.person.id]}
+            title={activeTokens[s.person.id] ? 'Toon de actieve QR-code' : 'Geen actieve QR-code'}
+            onClick={() => showQr(s.person)}
+          >
+            Show QR
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={!activeTokens[s.person.id]}
+            title={activeTokens[s.person.id] ? 'Trek de QR-code in' : 'Geen actieve QR-code'}
+            onClick={() => revokeQr(s.person)}
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Intrekken
+          </Button>
+        </>
+      )}
+    </>
+  )
+
   return (
     <div className="grid gap-4">
       <CarFilter cars={me.cars} selected={carFilter} onChange={setCarFilter} />
@@ -169,6 +228,7 @@ export function People({ me }: Props) {
           </CardTitle>
         </CardHeader>
         <CardContent>
+          <div className="hidden sm:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -218,65 +278,55 @@ export function People({ me }: Props) {
                   <TableCell className="tabular-nums text-muted-foreground">
                     {s.last_trip ? s.last_trip.slice(0, 10) : '—'}
                   </TableCell>
-                  <TableCell className="space-x-1 text-right">
-                    <Button
-                      variant={isPinned(s.person.id) ? 'default' : 'outline'}
-                      size="sm"
-                      disabled={s.person.id === me.person.id}
-                      title={s.person.id === me.person.id ? 'Je kunt jezelf niet pinnen' : isPinned(s.person.id) ? 'Verwijder pin' : 'Pin op dashboard'}
-                      onClick={() => toggle(s.person.id)}
-                    >
-                      {s.person.id === me.person.id ? (
-                        <Badge variant="outline">jij</Badge>
-                      ) : isPinned(s.person.id) ? (
-                        <><PinOff className="h-3.5 w-3.5" /> Gepind</>
-                      ) : (
-                        <><Pin className="h-3.5 w-3.5" /> Pin</>
-                      )}
-                    </Button>
-                    {isAdmin && (
-                      <>
-                        <Button variant="outline" size="sm" onClick={() => toggleAdmin(s.person)}>
-                          {s.person.is_admin ? (
-                            <><ShieldOff className="h-3.5 w-3.5" /> Maken</>
-                          ) : (
-                            <><ShieldCheck className="h-3.5 w-3.5" /> Admin</>
-                          )}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={!!activeTokens[s.person.id]}
-                          title={activeTokens[s.person.id] ? 'Er is al een actieve QR-code — trek die eerst in om een nieuwe te maken' : 'Maak een QR-code'}
-                          onClick={() => openQr(s.person)}
-                        >
-                          <QrCode className="h-3.5 w-3.5" /> Maak QR
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={!activeTokens[s.person.id]}
-                          title={activeTokens[s.person.id] ? 'Toon de actieve QR-code' : 'Geen actieve QR-code'}
-                          onClick={() => showQr(s.person)}
-                        >
-                          Show QR
-                        </Button>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          disabled={!activeTokens[s.person.id]}
-                          title={activeTokens[s.person.id] ? 'Trek de QR-code in' : 'Geen actieve QR-code'}
-                          onClick={() => revokeQr(s.person)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" /> Intrekken
-                        </Button>
-                      </>
-                    )}
+                  <TableCell className="text-right">
+                    <div className="flex flex-wrap justify-end gap-1">{actionButtons(s)}</div>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+          </div>
+
+          {/* Mobiel: gebruikers als kaarten i.p.v. een brede tabel */}
+          <div className="grid gap-3 sm:hidden">
+            {summaries.map((s) => (
+              <div key={s.person.id} className="rounded-lg border p-3 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2 font-medium">
+                    <span className="truncate">{s.person.name}</span>
+                    {s.person.id === me.person.id && (
+                      <Badge variant="outline">jij</Badge>
+                    )}
+                  </div>
+                  <div className={cn('shrink-0 font-medium tabular-nums', s.saldo < 0 ? 'text-destructive' : 'text-primary')}>
+                    {s.saldo >= 0 ? '+' : ''}
+                    {s.saldo.toFixed(2)} L
+                  </div>
+                </div>
+                {s.perCar.length > 1 && (
+                  <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                    {s.perCar.map((b) => (
+                      <div key={b.name}>
+                        {b.name}:{' '}
+                        <span className={b.liters < 0 ? 'text-destructive' : 'text-primary'}>
+                          {b.liters >= 0 ? '+' : ''}
+                          {b.liters.toFixed(2)} L
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="mt-1 text-xs text-muted-foreground">
+                  {s.avg_consumption != null ? `${s.avg_consumption.toFixed(1)} L/100km` : '—'}
+                  {' · '}
+                  {s.trips} {s.trips === 1 ? 'rit' : 'ritten'}
+                  {' · laatste: '}
+                  {s.last_trip ? s.last_trip.slice(0, 10) : '—'}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">{actionButtons(s)}</div>
+              </div>
+            ))}
+          </div>
         </CardContent>
       </Card>
 
