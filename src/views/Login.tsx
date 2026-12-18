@@ -4,17 +4,28 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Fuel, Loader2, UserPlus } from 'lucide-react'
 import type { Person } from '@/api/types'
 
+// Dev-login (pick-a-person cookie login) exists only in dev builds. Vite
+// statically replaces import.meta.env.DEV, so the whole DevLogin component
+// and its /api/auth/dev/* fetches are stripped from production bundles.
+const DEV = import.meta.env.DEV
+
 export function Login() {
+  // Production mode: go straight to OIDC login (Authentik). No dev code below
+  // is reachable — the component below returns before any dev fetch runs.
   const [persons, setPersons] = useState<Person[] | null>(null)
   const [busy, setBusy] = useState<number | null>(null)
   const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => {
+    if (!DEV) {
+      window.location.href = '/api/auth/login' // productie: OIDC via Authentik
+      return
+    }
     fetch('/api/auth/dev/persons')
       .then((r) => (r.ok ? r.json() : null))
       .then((p) => {
         if (p && Array.isArray(p)) setPersons(p)
-        else window.location.href = '/api/auth/login' // productie: OIDC via Authentik
+        else window.location.href = '/api/auth/login'
       })
       .catch(() => setErr('Geen verbinding met de server.'))
   }, [])

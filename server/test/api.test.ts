@@ -3,12 +3,11 @@ import assert from 'node:assert'
 import { createApp } from '../src/app.ts'
 import { saldoForPerson, canEditOwnRow, ensureToken, personByToken, regenerateToken } from '../src/lib/index.ts'
 
-process.env.DEV_MODE = '1'
-
 // Test fixture: the schema no longer seeds persons (that caused duplicate
 // OIDC users in production), so tests create their own rows. Person 1 = admin
 // 'Kai', person 2 = regular user — the ids the tests below reference.
 const inMemory = async () => {
+  process.env.DEV_MODE = '1' // dev-login routes needed for test logins
   const created = await createApp(':memory:')
   created.db
     .prepare("INSERT INTO persons (id, name, is_admin) VALUES (1, 'Kai', 1), (2, 'Zusje', 0)")
@@ -208,4 +207,156 @@ test('admin: user verwijderen — data gaat mee, jezelf niet', async () => {
   srv.close()
   srv.closeIdleConnections?.()
   db.close()
+})
+
+// ---------------------------------------------------------------------------
+// Security tests (added dec 2026)
+// ---------------------------------------------------------------------------
+
+test('security: production app refuses to start with DEV_MODE=1 + NODE_ENV=production', async () => {
+  process.env.DEV_MODE = '1'
+  process.env.NODE_ENV = 'production'
+  // createApp should throw because dev auth + production is refused.
+  await assert.rejects(() => createApp(':memory:'), /REFUSING TO START/)
+  delete process.env.NODE_ENV
+  delete process.env.DEV_MODE
+})
+
+test('security: production app without DEV_MODE refuses to start without OIDC credentials', async () => {
+  delete process.env.DEV_MODE
+  delete process.env.AUTHENTIK_CLIENT_ID
+  delete process.env.AUTHENTIK_CLIENT_SECRET
+  delete process.env.SESSION_SECRET
+  // setupAuth throws when OIDC credentials are missing and dev mode is off.
+  await assert.rejects(() => createApp(':memory:'), /AUTHENTIK_CLIENT_ID/)
+})
+
+test('security: unknown /api/* returns JSON 404, not HTML', async () => {
+  process.env.DEV_MODE = '1'
+  const { app, db } = await inMemory()
+  const srv = app.listen(0)
+  srv.keepAliveTimeout = 1
+  srv.headersTimeout = 2000
+  await new Promise((r) => srv.once('listening', r))
+  const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`
+  const res = await fetch(`${base}/api/doesnotexist`)
+  assert.strictEqual(res.status, 404)
+  const ct = res.headers.get('content-type') ?? ''
+  assert.ok(ct.includes('application/json'), `expected JSON content-type, got ${ct}`)
+  const body = await res.json() as Record<string, unknown>
+  assert.ok(body.error)
+  srv.close()
+  srv.closeIdleConnections?.()
+  db.close()
+  delete process.env.DEV_MODE
+})
+
+test('security: CSP header is present and does not duplicate proxy headers', async () => {
+  process.env.DEV_MODE = '1'
+  const { app, db } = await inMemory()
+  const srv = app.listen(0)
+  srv.keepAliveTimeout = 1
+  srv.headersTimeout = 2000
+  await new Promise((r) => srv.once('listening', r))
+  const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`
+  const res = await fetch(`${base}/api/health`)
+  const csp = res.headers.get('content-security-policy')
+  assert.ok(csp, 'CSP header must be present')
+  assert.ok(csp!.includes("default-src 'self'"))
+  assert.ok(csp!.includes("script-src 'self'"))
+  assert.ok(csp!.includes("form-action 'self' https://auth.kaisystems.nl"))
+  assert.ok(csp!.includes("object-src 'none'"))
+  // Permissions-Policy must be present.
+  const pp = res.headers.get('permissions-policy')
+  assert.ok(pp, 'Permissions-Policy header must be present')
+  assert.ok(pp!.includes('camera=()'))
+  assert.ok(pp!.includes('microphone=()'))
+  assert.ok(pp!.includes('geolocation=()'))
+  // Proxy-set headers must NOT be duplicated by the app.
+  assert.strictEqual(res.headers.get('x-content-type-options'), null, 'nosniff should not be set by app (proxy sets it)')
+  assert.strictEqual(res.headers.get('x-frame-options'), null, 'X-Frame-Options should not be set by app (proxy sets it)')
+  assert.strictEqual(res.headers.get('strict-transport-security'), null, 'HSTS should not be set by app (proxy sets it)')
+  srv.close()
+  srv.closeIdleConnections?.()
+  db.close()
+  delete process.env.DEV_MODE
+})
+
+test('security: normal user cannot reach /api/admin/* or another person\'s data', async () => {
+  process.env.DEV_MODE = '1'
+  const { app, db } = await inMemory()
+  const srv = app.listen(0)
+  srv.keepAliveTimeout = 1
+  srv.headersTimeout = 2000
+  await new Promise((r) => srv.once('listening', r))
+  const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`
+  // Log in as regular user (person 2, not admin).
+  const login = await fetch(`${base}/api/auth/dev/login`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ person_id: 2 }),
+  })
+  const cookie = (login.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).join('; ')
+  const hdr = { 'content-type': 'application/json', cookie }
+  // Admin routes must be 403.
+  for (const path of ['/api/admin/audit', '/api/admin/export', '/api/admin/persons/1/token']) {
+    const res = await fetch(base + path, { headers: hdr })
+    assert.strictEqual(res.status, 403, `${path} should be 403 for non-admin`)
+  }
+  // Admin DELETE must be 403.
+  const delRes = await fetch(`${base}/api/admin/persons/1`, { method: 'DELETE', headers: hdr })
+  assert.strictEqual(delRes.status, 403)
+  // Regular user cannot read another person's trips via ?person_id= (should get own only or 403).
+  // The API returns all trips when no person_id filter is given — that is by design (shared car app).
+  // But a user cannot PATCH/DELETE another person's trip (edit-window enforces ownership).
+  db.prepare('INSERT INTO trips (person_id, car_id, date, km) VALUES (1, 1, ?, 50)').run('2026-12-15')
+  const tripId = (db.prepare('SELECT id FROM trips WHERE person_id = 1 ORDER BY id DESC').get() as { id: number }).id
+  const patchRes = await fetch(`${base}/api/trips/${tripId}`, {
+    method: 'PATCH', headers: hdr, body: JSON.stringify({ km: 999 }),
+  })
+  assert.strictEqual(patchRes.status, 403, 'user cannot edit another person\'s trip')
+  srv.close()
+  srv.closeIdleConnections?.()
+  db.close()
+  delete process.env.DEV_MODE
+})
+
+test('security: QR token rate limiting returns 429 after limit', async () => {
+  process.env.DEV_MODE = '1'
+  const { app, db } = await inMemory()
+  const srv = app.listen(0)
+  srv.keepAliveTimeout = 1
+  srv.headersTimeout = 2000
+  await new Promise((r) => srv.once('listening', r))
+  const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`
+  // Hit /api/qr/<bogus> more than the rate limit (30/min).
+  let lastStatus = 0
+  for (let i = 0; i < 35; i++) {
+    const res = await fetch(`${base}/api/qr/bogus-token-${i}`)
+    lastStatus = res.status
+  }
+  assert.strictEqual(lastStatus, 429, 'should be rate-limited after 30 requests')
+  srv.close()
+  srv.closeIdleConnections?.()
+  db.close()
+  delete process.env.DEV_MODE
+})
+
+test('security: /assets/ and /.well-known/ unknown paths return 404, not SPA HTML', async () => {
+  process.env.DEV_MODE = '1'
+  const { app, db } = await inMemory()
+  const srv = app.listen(0)
+  srv.keepAliveTimeout = 1
+  srv.headersTimeout = 2000
+  await new Promise((r) => srv.once('listening', r))
+  const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`
+  for (const path of ['/assets/nonexistent.js', '/.well-known/nonexistent']) {
+    const res = await fetch(base + path)
+    assert.strictEqual(res.status, 404, `${path} should be 404`)
+    const ct = res.headers.get('content-type') ?? ''
+    assert.ok(ct.includes('application/json'), `${path} should return JSON, got ${ct}`)
+  }
+  srv.close()
+  srv.closeIdleConnections?.()
+  db.close()
+  delete process.env.DEV_MODE
 })

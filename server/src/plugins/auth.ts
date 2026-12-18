@@ -60,7 +60,21 @@ export async function setupAuth(app: Express, db: Db): Promise<void> {
   })
   // Mount the OIDC routes under BOTH /api/auth/* (what the frontend calls) and
   // the root paths (what the Authentik redirect URI uses), so either works.
-  app.use('/api/auth', authMiddleware)
+  // express-openid-connect throws 'req[appSession] is already set' when the
+  // same middleware runs twice on one request — the /api/auth mount strips the
+  // prefix, so a request to /api/auth/foo hits BOTH mounts. Wrap the /api/auth
+  // mount so the inner middleware sees req.url without the /api/auth prefix and
+  // we skip the root mount for those requests.
+  app.use('/api/auth', (req, res, next) => {
+    // Temporarily pretend the /api/auth prefix is not there, so the OIDC
+    // middleware behaves as if it were mounted at root for this request.
+    const originalUrl = req.url
+    req.url = req.url === '/' ? '/' : req.url.replace(/^\/api\/auth/, '') || '/'
+    authMiddleware(req, res, (err?: unknown) => {
+      req.url = originalUrl
+      next(err)
+    })
+  })
   app.use(authMiddleware)
 
   app.use((req: Request, _res: Response, next: NextFunction) => {

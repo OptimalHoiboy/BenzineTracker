@@ -14,6 +14,10 @@ export function notFound(msg = 'not found'): Error & { status: number } {
   return httpError(404, msg)
 }
 
+export function forbidden(msg = 'forbidden'): Error & { status: number } {
+  return httpError(403, msg)
+}
+
 /** Accepts ISO date (YYYY-MM-DD) or full ISO datetime; returns the string. */
 export function isoDate(v: unknown, field = 'date'): string {
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(v) || Number.isNaN(Date.parse(v))) {

@@ -1,0 +1,4 @@
+Contact: mailto:kaidiemel@proton.me
+Expires: 2027-12-18T00:00:00.000Z
+Preferred-Languages: nl, en
+Canonical: https://benzine.kaisystems.nl/.well-known/security.txt

@@ -1,8 +1,11 @@
 // Public QR-token endpoints — NO auth. The token IS the credential.
+// Tokens are 24 random bytes (base64url, ~192 bits of entropy) — not
+// brute-forceable. Rate limiting protects against enumeration anyway.
 import type { Express } from 'express'
 import type { Db } from '../db/client.ts'
 import { getCar, insertFilling, insertTrip, listTrips } from '../db/client.ts'
 import { audit } from '../lib/audit.ts'
+import { rateLimit } from '../lib/rate-limit.ts'
 import { saldoForPerson } from '../lib/saldo.ts'
 import { personByToken } from '../lib/tokens.ts'
 import { badRequest, isoDate, notFound, optPosNumber, posInt, posNumber } from '../lib/validate.ts'
@@ -15,7 +18,12 @@ function personFor(db: Db, token: string): PersonRow {
 }
 
 export function registerQr(app: Express, db: Db): void {
-  app.get('/api/qr/:token', (req, res) => {
+  // Rate-limit QR token lookups: 30 requests/min per IP. An invalid token
+  // returns the same 404 as a valid-but-revoked one — no oracle for whether
+  // a token exists.
+  const qrLimiter = rateLimit({ limit: 30, windowMs: 60_000 })
+
+  app.get('/api/qr/:token', qrLimiter, (req, res) => {
     const person = personFor(db, req.params.token)
     res.json({
       person_name: person.name,
@@ -51,6 +59,7 @@ export function registerQr(app: Express, db: Db): void {
     throw badRequest('body must contain either km (trip) or liters (filling)')
   }
 
-  app.post('/api/qr/:token/trips', (req, res) => write(req, res))
-  app.post('/api/qr/:token/fillings', (req, res) => write(req, res))
+  const writeLimiter = rateLimit({ limit: 10, windowMs: 60_000 })
+  app.post('/api/qr/:token/trips', qrLimiter, writeLimiter, (req, res) => write(req as never, res))
+  app.post('/api/qr/:token/fillings', qrLimiter, writeLimiter, (req, res) => write(req as never, res))
 }

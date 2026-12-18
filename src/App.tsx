@@ -34,10 +34,14 @@ export default function App() {
     // OIDC mode: /api/auth/logout is the express-openid-connect route that clears
     // the session and redirects to Authentik's end-session endpoint (RP-initiated
     // logout), so the SSO session ends too. Dev mode: clear the dev cookie.
-    const cfg = await fetch('/api/auth/config')
-      .then((r) => r.json())
-      .catch(() => ({ dev: false }))
-    if (cfg.dev) {
+    // import.meta.env.DEV is statically replaced by Vite, so the dev branch is
+    // stripped from production bundles entirely.
+    const devLogout = import.meta.env.DEV
+      ? await fetch('/api/auth/config')
+          .then((r) => r.json())
+          .catch(() => ({ dev: false }))
+      : { dev: false }
+    if (devLogout.dev) {
       await fetch('/api/auth/dev/logout', { method: 'POST' }).catch(() => undefined)
       window.location.href = '/'
     } else {
