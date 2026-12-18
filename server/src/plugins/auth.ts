@@ -47,37 +47,24 @@ export async function setupAuth(app: Express, db: Db): Promise<void> {
   // express-openid-connect mounts /login /logout /callback under this base;
   // the OIDC redirect URI must match exactly: ${APP_BASE_URL}/callback
   const appBase = process.env.APP_BASE_URL || ''
+  // ONE auth() instance, mounted ONCE at /api/auth. In Express 5 a request to
+  // /api/auth/* passes through BOTH a path-mounted and a root-mounted
+  // middleware; express-openid-connect's appSession guard then throws
+  // 'req[appSession] is already set' on the second run. Mounting only once
+  // avoids the double-run entirely. The callback URL is absolute (baseURL),
+  // so Authentik redirects to /api/auth/callback regardless of mount point.
   const authMiddleware = auth({
     authRequired: false, // API returns 401 JSON; frontend shows its Login view
     issuerBaseURL: config.authentikIssuer,
     clientID: config.clientId,
     clientSecret: config.clientSecret,
     secret: config.sessionSecret,
-    baseURL: appBase || undefined,
+    baseURL: appBase ? appBase + '/api/auth' : undefined,
     routes: { callback: '/callback', postLogoutRedirect: appBase ? appBase + '/' : '/' },
     idpLogout: true, // RP-initiated logout: /logout also ends the Authentik SSO session
     authorizationParams: { scope: 'openid profile email groups' },
   })
-  // Mount the OIDC routes under BOTH /api/auth/* (what the frontend calls) and
-  // the root paths (what the Authentik redirect URI uses), so either works.
-  // express-openid-connect THROWS when the same middleware function runs twice
-  // on one request ('req[appSession] is already set'). Mounting the same
-  // function at both paths would do exactly that for /api/auth/* requests.
-  // Fix: create a SECOND, independent auth() instance for the /api/auth mount.
-  // Each instance has its own closure state, so the guard never trips.
-  const apiAuthMiddleware = auth({
-    authRequired: false,
-    issuerBaseURL: config.authentikIssuer,
-    clientID: config.clientId,
-    clientSecret: config.clientSecret,
-    secret: config.sessionSecret,
-    baseURL: appBase || undefined,
-    routes: { callback: '/callback', postLogoutRedirect: appBase ? appBase + '/' : '/' },
-    idpLogout: true,
-    authorizationParams: { scope: 'openid profile email groups' },
-  })
-  app.use('/api/auth', apiAuthMiddleware)
-  app.use(authMiddleware)
+  app.use('/api/auth', authMiddleware)
 
   app.use((req: Request, _res: Response, next: NextFunction) => {
     const oidc = (req as Request & { oidc?: { isAuthenticated(): boolean; user?: Record<string, unknown> } }).oidc
