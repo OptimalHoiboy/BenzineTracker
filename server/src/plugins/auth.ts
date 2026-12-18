@@ -70,18 +70,11 @@ export async function setupAuth(app: Express, db: Db): Promise<void> {
     idpLogout: true, // RP-initiated logout: /logout also ends the Authentik SSO session
     authorizationParams: { scope: 'openid profile email groups' },
   })
-  // Mount the OIDC middleware at the ROOT: its routes are /login, /logout and
-  // /callback, and the redirect URI registered in Authentik is ${APP_BASE_URL}/callback.
-  // Earlier commits mounted it at /api/auth and moved baseURL, which broke the
-  // redirect URI (Authentik 'Redirect URI Error', then 'Cannot POST /callback').
-  // The old 'req[appSession] is already set' crash came from DUAL mounting
-  // (path + root); with a single root mount that cannot happen.
-  app.use(authMiddleware)
 
-  // Alias: the frontend (and any bookmarked /api/auth/* URLs) expects the OIDC
-  // routes under /api/auth. These are pure path rewrites into the single root
-  // mount above — no second auth() instance, so the appSession guard never
-  // double-runs. Registered BEFORE the rewrite so /api/auth/config still wins.
+  // Alias FIRST: the frontend uses /api/auth/{login,logout,callback} URLs.
+  // Rewrite those paths to the root routes BEFORE the OIDC middleware runs —
+  // a pure path rewrite into the single root mount below, no second auth()
+  // instance, so the appSession guard never double-runs.
   const oidcAlias = (req: Request, _res: Response, next: NextFunction) => {
     const sub = req.path.replace(/^\/api\/auth/, '') || '/'
     if (sub === '/login' || sub === '/logout' || sub === '/callback') {
@@ -90,6 +83,14 @@ export async function setupAuth(app: Express, db: Db): Promise<void> {
     next()
   }
   app.use(oidcAlias)
+
+  // Mount the OIDC middleware at the ROOT: its routes are /login, /logout and
+  // /callback, and the redirect URI registered in Authentik is ${APP_BASE_URL}/callback.
+  // Earlier commits mounted it at /api/auth and moved baseURL, which broke the
+  // redirect URI (Authentik 'Redirect URI Error', then 'Cannot POST /callback').
+  // The old 'req[appSession] is already set' crash came from DUAL mounting
+  // (path + root); with a single root mount that cannot happen.
+  app.use(authMiddleware)
 
   app.use((req: Request, _res: Response, next: NextFunction) => {
     const oidc = (req as Request & { oidc?: { isAuthenticated(): boolean; user?: Record<string, unknown> } }).oidc
