@@ -4,5 +4,5 @@ export { newToken, ensureToken, regenerateToken, personByToken } from './tokens.
 export { findOrCreatePersonFromOidc } from './persons.ts'
 export { canEditOwnRow, EDIT_WINDOW_MS } from './edit-window.ts'
 export { badRequest, notFound, forbidden, httpError, isoDate, posNumber, optPosNumber, posInt, requiredString } from './validate.ts'
-export { rateLimit } from './rate-limit.ts'
+export { rateLimit, type RateLimitOptions } from './rate-limit.ts'
 export { toCsv } from './csv.ts'

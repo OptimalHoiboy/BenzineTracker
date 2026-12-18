@@ -1,25 +1,14 @@
 // Simple in-memory fixed-window rate limiter (no external dependency).
-// Keyed by IP (trust proxy is on, so req.ip is the real client behind NPM).
+// Each rateLimit() call gets its OWN window map, so different limiters
+// (e.g. QR read vs QR write) don't share counters.
 
 interface Window {
   count: number
   resetAt: number
 }
 
-const windows = new Map<string, Window>()
-
-// Sweep old entries occasionally so the map doesn't grow unbounded.
-let lastSweep = Date.now()
-function sweep(now: number): void {
-  if (now - lastSweep < 60_000) return
-  lastSweep = now
-  for (const [key, w] of windows) {
-    if (w.resetAt <= now) windows.delete(key)
-  }
-}
-
 export interface RateLimitOptions {
-  /** Max requests per window per key. */
+  /** Max requests per window per IP. */
   limit: number
   /** Window length in milliseconds. */
   windowMs: number
@@ -31,10 +20,19 @@ export interface RateLimitOptions {
  */
 export function rateLimit(opts: RateLimitOptions) {
   const { limit, windowMs } = opts
+  const windows = new Map<string, Window>()
+  let lastSweep = Date.now()
+
   return (req: import('express').Request, res: import('express').Response, next: import('express').NextFunction): void => {
     const now = Date.now()
-    sweep(now)
-    const key = `${req.ip ?? 'unknown'}:${req.baseUrl}${req.path}`
+    // Sweep stale entries at most once per minute.
+    if (now - lastSweep >= 60_000) {
+      lastSweep = now
+      for (const [key, w] of windows) {
+        if (w.resetAt <= now) windows.delete(key)
+      }
+    }
+    const key = req.ip ?? 'unknown'
     let w = windows.get(key)
     if (!w || w.resetAt <= now) {
       w = { count: 0, resetAt: now + windowMs }

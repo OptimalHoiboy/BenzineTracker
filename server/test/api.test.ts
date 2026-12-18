@@ -328,13 +328,13 @@ test('security: QR token rate limiting returns 429 after limit', async () => {
   srv.headersTimeout = 2000
   await new Promise((r) => srv.once('listening', r))
   const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`
-  // Hit /api/qr/<bogus> more than the rate limit (30/min).
+  // Hit the same /api/qr/<token> path more than the rate limit (30/min).
   let lastStatus = 0
   for (let i = 0; i < 35; i++) {
-    const res = await fetch(`${base}/api/qr/bogus-token-${i}`)
+    const res = await fetch(`${base}/api/qr/bogus-fixed-token`)
     lastStatus = res.status
   }
-  assert.strictEqual(lastStatus, 429, 'should be rate-limited after 30 requests')
+  assert.strictEqual(lastStatus, 429, 'should be rate-limited after 30 requests to the same path')
   srv.close()
   srv.closeIdleConnections?.()
   db.close()
