@@ -316,6 +316,15 @@ test('security: normal user cannot reach /api/admin/* or another person\'s data'
     method: 'PATCH', headers: hdr, body: JSON.stringify({ km: 999 }),
   })
   assert.strictEqual(patchRes.status, 403, 'user cannot edit another person\'s trip')
+
+  // Fillings: owner can edit own filling within the 1-hour window (same rules as trips).
+  db.prepare('INSERT INTO fillings (person_id, car_id, date, liters) VALUES (2, 1, ?, 20)').run('2026-12-18')
+  const fillingId = (db.prepare('SELECT id FROM fillings WHERE person_id = 2 ORDER BY id DESC').get() as { id: number }).id
+  const fillPatch = await fetch(base + '/api/fillings/' + fillingId, {
+    method: 'PATCH', headers: hdr, body: JSON.stringify({ liters: 42.5 }),
+  })
+  assert.strictEqual(fillPatch.status, 200, 'owner can edit own filling within window')
+  assert.strictEqual((db.prepare('SELECT liters FROM fillings WHERE id = ?').get(fillingId) as { liters: number }).liters, 42.5)
   srv.close()
   srv.closeIdleConnections?.()
   db.close()

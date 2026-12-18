@@ -28,6 +28,8 @@ export function Dashboard({ me, onReload }: DashboardProps) {
   const [editingTripId, setEditingTripId] = useState<number | null>(null)
   const [editKm, setEditKm] = useState<string>('')
   const [editL100, setEditL100] = useState<string>('')
+  const [editingFillingId, setEditingFillingId] = useState<number | null>(null)
+  const [editLiters, setEditLiters] = useState<string>('')
   const { isPinned, toggle } = usePinnedPersons()
   const [carFilter, setCarFilter] = useCarFilter()
 
@@ -116,9 +118,28 @@ export function Dashboard({ me, onReload }: DashboardProps) {
     onReload()
   }
 
+  const saveFilling = async (id: number) => {
+    const liters = Number(editLiters)
+    if (!Number.isFinite(liters) || liters <= 0) return
+    await api.patch<unknown>(`/api/fillings/${id}`, { liters })
+    setEditingFillingId(null)
+    onReload()
+  }
+
   const deleteTrip = async (id: number) => {
     try {
       await api.del(`/api/trips/${id}`)
+      notifyDataChange()
+      load()
+      onReload()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const deleteFilling = async (id: number) => {
+    try {
+      await api.del(`/api/fillings/${id}`)
       notifyDataChange()
       load()
       onReload()
@@ -240,6 +261,7 @@ export function Dashboard({ me, onReload }: DashboardProps) {
                   <TableHead>Datum</TableHead>
                   <TableHead>Auto</TableHead>
                   <TableHead className="text-right">Liters</TableHead>
+                  <TableHead className="w-20" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -250,12 +272,58 @@ export function Dashboard({ me, onReload }: DashboardProps) {
                     <TableRow key={f.id}>
                       <TableCell className="tabular-nums">{f.date.slice(0, 10)}</TableCell>
                       <TableCell>{f.car_name}</TableCell>
-                      <TableCell className="text-right tabular-nums">{f.liters.toFixed(2)}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {editingFillingId === f.id ? (
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={editLiters}
+                            onChange={(e) => setEditLiters(e.target.value)}
+                            className="w-20 rounded border bg-background px-1 py-0.5 text-right text-sm"
+                          />
+                        ) : (
+                          f.liters.toFixed(2)
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex justify-end gap-1">
+                          {editingFillingId === f.id ? (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title="Opslaan"
+                              onClick={() => saveFilling(f.id)}
+                            >
+                              <Check className="h-3.5 w-3.5 text-green-600" />
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title="Bewerk tankbeurt (binnen 1 uur)"
+                              onClick={() => {
+                                setEditingFillingId(f.id)
+                                setEditLiters(String(f.liters))
+                              }}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Verwijder tankbeurt (binnen 1 uur)"
+                            onClick={() => deleteFilling(f.id)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
                     </TableRow>
                   ))}
                 {filteredFillings.filter((f) => f.person_id === me.person.id).length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
+                    <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
                       Nog geen tankbeurten.
                     </TableCell>
                   </TableRow>
