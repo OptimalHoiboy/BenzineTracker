@@ -1,5 +1,5 @@
 // Express app factory: builds the app with auth + all route modules mounted.
-import express from 'express'
+import express, { type Request, type Response } from 'express'
 import cookieParser from 'cookie-parser'
 import helmet from 'helmet'
 import { existsSync, readFileSync } from 'node:fs'
@@ -90,16 +90,6 @@ export async function createApp(dbPath?: string): Promise<Created> {
   // Health check — public, before auth.
   app.get('/api/health', (_req, res) => res.json({ ok: true, ts: new Date().toISOString() }))
 
-  // Timezone config for the SPA: the frontend reads this meta tag to compute
-  // "today" defaults in the household timezone (APP_TIMEZONE, default
-  // Europe/Amsterdam). Injected at request time so a config change needs no
-  // rebuild.
-  app.get(['/index.html'], (_req, res) => {
-    const distIndex = join(__dirname, '..', '..', 'dist', 'index.html')
-    if (!existsSync(distIndex)) return res.status(404).json({ error: 'not found' })
-    res.type('html').send(readFileSync(distIndex, 'utf8').replace('<head>', `<head>\n    <meta name="app-timezone" content="${config.tz}">`))
-  })
-
   // Auth middleware MUST be mounted before any route reading req.person.
   await setupAuth(app, db)
 
@@ -119,6 +109,15 @@ export async function createApp(dbPath?: string): Promise<Created> {
   const distDir = join(__dirname, '..', '..', 'dist')
   if (existsSync(distDir)) {
     app.use(express.static(distDir))
+    // Serve index.html WITH the timezone meta tag injected (for both "/" and
+    // "/index.html"). Must come after express.static so hashed assets still
+    // win, but before the SPA fallback regex.
+    const sendIndex = (_req: Request, res: Response) => {
+      const distIndex = join(distDir, 'index.html')
+      if (!existsSync(distIndex)) return res.status(404).json({ error: 'not found' })
+      res.type('html').send(readFileSync(distIndex, 'utf8').replace('<head>', `<head>\n    <meta name="app-timezone" content="${config.tz}">`))
+    }
+    app.get(['/index.html', '/'], sendIndex)
     // Real 404 for unknown asset / well-known paths (before the SPA fallback).
     app.use(['/assets', '/.well-known'], (_req, res) => {
       res.status(404).json({ error: 'not found' })
