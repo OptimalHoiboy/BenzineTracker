@@ -4,6 +4,7 @@ import type { Car, Trip } from '@/api/types'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { BarChart3, CarFront, PieChart } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { thisMonthInAppTz } from '@/lib/utils'
 
 const BAR_COLORS = ['bg-primary', 'bg-amber-500']
 
@@ -32,7 +33,7 @@ export function Stats() {
   const months = Object.keys(byMonth).sort().slice(-6)
   const maxL = Math.max(1, ...months.flatMap((m) => Object.values(byMonth[m])))
 
-  const thisMonth = new Date().toISOString().slice(0, 7)
+  const thisMonth = thisMonthInAppTz()
   const perPerson: Record<string, number> = {}
   for (const t of trips.filter((t) => t.date.startsWith(thisMonth))) {
     perPerson[t.person_name] = (perPerson[t.person_name] ?? 0) + litersOf(t)

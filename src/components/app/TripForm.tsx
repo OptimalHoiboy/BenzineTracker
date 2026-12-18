@@ -7,6 +7,7 @@ import { PlusCircle } from 'lucide-react'
 import type { Car } from '@/api/types'
 import { ALL_CARS } from '@/components/app/use-car-filter'
 import { notifyDataChange } from '@/hooks/use-data-refresh'
+import { todayInAppTz } from '@/lib/utils'
 
 interface TripFormProps {
   cars: Car[]
@@ -20,7 +21,7 @@ interface TripFormProps {
 export function TripForm({ cars, filterCarId, onSaved }: TripFormProps) {
   const allCars = filterCarId === ALL_CARS
   const carId = allCars ? '' : filterCarId
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(todayInAppTz())
   const [km, setKm] = useState('')
   const [override, setOverride] = useState('')
   const [busy, setBusy] = useState(false)

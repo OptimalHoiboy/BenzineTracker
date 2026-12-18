@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Droplets } from 'lucide-react'
 import { ALL_CARS } from '@/components/app/use-car-filter'
 import { notifyDataChange } from '@/hooks/use-data-refresh'
+import { todayInAppTz } from '@/lib/utils'
 
 interface FillingFormProps {
   cars: Car[]
@@ -20,7 +21,7 @@ interface FillingFormProps {
 export function FillingForm({ cars, filterCarId, onSaved }: FillingFormProps) {
   const allCars = filterCarId === ALL_CARS
   const carId = allCars ? '' : filterCarId
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(todayInAppTz())
   const [liters, setLiters] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)

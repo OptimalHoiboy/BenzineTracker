@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Fuel } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { todayInAppTz } from '@/lib/utils'
 
 interface QrData {
   person_name: string
@@ -22,7 +23,7 @@ export function QrPage() {
   const [data, setData] = useState<QrData | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [carId, setCarId] = useState('')
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(todayInAppTz())
   const [km, setKm] = useState('')
   const [override, setOverride] = useState('')
   const [liters, setLiters] = useState('')

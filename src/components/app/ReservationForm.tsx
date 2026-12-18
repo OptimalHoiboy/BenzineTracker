@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { todayInAppTz } from '@/lib/utils'
 import { CalendarRange } from 'lucide-react'
 
 interface ReservationFormProps {
@@ -16,8 +17,8 @@ interface ReservationFormProps {
 /** Mirrors the TripForm layout. Times are optional: leave empty for a whole-day booking. */
 export function ReservationForm({ cars, onSaved }: ReservationFormProps) {
   const [carId, setCarId] = useState(String(cars[0]?.id ?? ''))
-  const [start, setStart] = useState(new Date().toISOString().slice(0, 10))
-  const [end, setEnd] = useState(new Date().toISOString().slice(0, 10))
+  const [start, setStart] = useState(todayInAppTz())
+  const [end, setEnd] = useState(todayInAppTz())
   const [startTime, setStartTime] = useState('')
   const [endTime, setEndTime] = useState('')
   const [note, setNote] = useState('')

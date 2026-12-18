@@ -2,7 +2,7 @@
 import express from 'express'
 import cookieParser from 'cookie-parser'
 import helmet from 'helmet'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openDb, type Db } from './db/client.ts'
@@ -89,6 +89,16 @@ export async function createApp(dbPath?: string): Promise<Created> {
 
   // Health check — public, before auth.
   app.get('/api/health', (_req, res) => res.json({ ok: true, ts: new Date().toISOString() }))
+
+  // Timezone config for the SPA: the frontend reads this meta tag to compute
+  // "today" defaults in the household timezone (APP_TIMEZONE, default
+  // Europe/Amsterdam). Injected at request time so a config change needs no
+  // rebuild.
+  app.get(['/index.html'], (_req, res) => {
+    const distIndex = join(__dirname, '..', '..', 'dist', 'index.html')
+    if (!existsSync(distIndex)) return res.status(404).json({ error: 'not found' })
+    res.type('html').send(readFileSync(distIndex, 'utf8').replace('<head>', `<head>\n    <meta name="app-timezone" content="${config.tz}">`))
+  })
 
   // Auth middleware MUST be mounted before any route reading req.person.
   await setupAuth(app, db)

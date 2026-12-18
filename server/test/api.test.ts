@@ -362,3 +362,23 @@ test('security: /assets/ and /.well-known/ unknown paths return 404, not SPA HTM
   db.close()
   delete process.env.DEV_MODE
 })
+
+test('timezone: /index.html is served with the app-timezone meta tag', async () => {
+  process.env.DEV_MODE = '1'
+  process.env.APP_TIMEZONE = 'Europe/Amsterdam'
+  const { app, db } = await inMemory()
+  const srv = app.listen(0)
+  srv.keepAliveTimeout = 1
+  srv.headersTimeout = 2000
+  await new Promise((r) => srv.once('listening', r))
+  const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`
+  const res = await fetch(base + '/index.html')
+  assert.strictEqual(res.status, 200)
+  const html = await res.text()
+  assert.ok(html.includes('<meta name="app-timezone" content="Europe/Amsterdam">'), 'meta tag must carry the configured timezone')
+  srv.close()
+  srv.closeIdleConnections?.()
+  db.close()
+  delete process.env.DEV_MODE
+  delete process.env.APP_TIMEZONE
+})

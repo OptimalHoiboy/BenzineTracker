@@ -25,6 +25,12 @@ export const config = {
   get adminGroup(): string {
     return process.env.ADMIN_GROUP || 'benzine-admins'
   },
+  /** IANA timezone used to interpret user-entered dates (e.g.
+   *  Europe/Amsterdam). Sent to the frontend as a <meta> tag and used for
+   *  "today" defaults; stored dates stay calendar dates (YYYY-MM-DD). */
+  get tz(): string {
+    return process.env.APP_TIMEZONE || 'Europe/Amsterdam'
+  },
   get clientId(): string | undefined {
     return process.env.AUTHENTIK_CLIENT_ID
   },

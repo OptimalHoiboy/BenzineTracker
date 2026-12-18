@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { todayInAppTz } from '@/lib/utils'
 import type { Reservation } from '@/api/types'
 import { ReservationEditDialog } from '@/views/Admin'
 
@@ -37,7 +38,7 @@ function carFilterParam(v: string | null): string {
 }
 
 export function Calendar({ me }: CalendarProps) {
-  const [anchor, setAnchor] = useState<Date>(new Date())
+  const [anchor, setAnchor] = useState<Date>(new Date(`${todayInAppTz()}T12:00:00Z`))
   const [trips, setTrips] = useState<Trip[]>([])
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [persons, setPersons] = useState<Person[]>([])
@@ -70,7 +71,9 @@ export function Calendar({ me }: CalendarProps) {
 
   if (err) return <p className="text-sm text-destructive">{err}</p>
 
-  const today = new Date()
+  // Calendar "today" follows the configured household timezone (APP_TIMEZONE),
+  // not the browser's — so late-evening entries land on the right day.
+  const today = new Date(`${todayInAppTz()}T12:00:00Z`)
 
   const nav = (dir: -1 | 1) => {
     setAnchor(addMonths(anchor, dir))
