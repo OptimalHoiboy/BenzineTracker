@@ -51,15 +51,18 @@ export async function setupAuth(app: Express, db: Db): Promise<void> {
   // /api/auth/* passes through BOTH a path-mounted and a root-mounted
   // middleware; express-openid-connect's appSession guard then throws
   // 'req[appSession] is already set' on the second run. Mounting only once
-  // avoids the double-run entirely. The callback URL is absolute (baseURL),
-  // so Authentik redirects to /api/auth/callback regardless of mount point.
+  // avoids the double-run entirely.
+  //
+  // IMPORTANT: baseURL stays exactly APP_BASE_URL (no /api/auth suffix) —
+  // that is the redirect URI registered in Authentik (${APP_BASE_URL}/callback).
+  // Changing it causes a Redirect URI Error from Authentik.
   const authMiddleware = auth({
     authRequired: false, // API returns 401 JSON; frontend shows its Login view
     issuerBaseURL: config.authentikIssuer,
     clientID: config.clientId,
     clientSecret: config.clientSecret,
     secret: config.sessionSecret,
-    baseURL: appBase ? appBase + '/api/auth' : undefined,
+    baseURL: appBase || undefined,
     routes: { callback: '/callback', postLogoutRedirect: appBase ? appBase + '/' : '/' },
     idpLogout: true, // RP-initiated logout: /logout also ends the Authentik SSO session
     authorizationParams: { scope: 'openid profile email groups' },
