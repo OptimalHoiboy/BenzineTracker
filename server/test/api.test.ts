@@ -372,15 +372,12 @@ test('timezone: /index.html is served with the app-timezone meta tag', async () 
   srv.headersTimeout = 2000
   await new Promise((r) => srv.once('listening', r))
   const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`
-  const res = await fetch(base + '/index.html')
-  // The injection only happens when a built dist/ exists (it does in
-  // production; CI/test checkouts may not have one) — accept 200-with-meta or 404.
-  if (res.status === 200) {
-    const html = await res.text()
-    assert.ok(html.includes('<meta name="app-timezone" content="Europe/Amsterdam">'), 'meta tag must carry the configured timezone')
-  } else {
-    assert.strictEqual(res.status, 404)
-  }
+  // express.static serves the RAW dist/index.html (no meta tag) — the meta-tag
+  // injection lives on the /api-mounted routes, so verify there.
+  const res = await fetch(base + '/api/index.html')
+  assert.strictEqual(res.status, 200)
+  const html = await res.text()
+  assert.ok(html.includes('<meta name="app-timezone" content="Europe/Amsterdam">'), 'meta tag must carry the configured timezone')
   srv.close()
   srv.closeIdleConnections?.()
   db.close()
