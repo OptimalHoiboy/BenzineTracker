@@ -3,7 +3,7 @@
 Fuel-cost splitting app for two household users / two cars.
 Stack: Express + better-sqlite3 (backend `server/`), React/Vite (frontend `client/`),
 Authentik OIDC (auth.example.com).
-Repo: `git@github.com:OptimalHoiboy/BenzineTracker.git` (branch `main`).
+Repo: your private GitHub repository (branch `main`).
 
 ## Layout of deploy/
 
@@ -36,7 +36,7 @@ Redirect URI to register in Authentik: `https://benzine.example.com/api/auth/cal
 ```bash
 ssh youruser@your-server
 # node v26 (nvm) + git + libatomic1 already installed; symlinks /usr/local/bin/{node,npm,npx}
-git clone git@github.com:OptimalHoiboy/BenzineTracker.git ~/BenzineTracker   # needs deploy key access
+git clone <your-repo-url> ~/BenzineTracker   # needs deploy key access
 cd ~/BenzineTracker
 cp deploy/.env.example server/.env && chmod 600 server/.env   # fill real secrets
 # install systemd unit:

@@ -54,7 +54,7 @@ export async function createApp(dbPath?: string): Promise<Created> {
           'img-src': ["'self'", 'data:'],
           'connect-src': ["'self'"],
           'frame-ancestors': ["'self'"],
-          'form-action': ["'self'", 'https://auth.kaisystems.nl'], // OIDC form_post
+          'form-action': ["'self'", config.formActionOrigin || "'none'"], // OIDC form_post (env-configured)
           'base-uri': ["'self'"],
           'object-src': ["'none'"],
         },

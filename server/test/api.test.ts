@@ -249,10 +249,12 @@ test('security: unknown /api/* returns JSON 404, not HTML', async () => {
   srv.closeIdleConnections?.()
   db.close()
   delete process.env.DEV_MODE
+  delete process.env.AUTHENTIK_ISSUER
 })
 
 test('security: CSP header is present and does not duplicate proxy headers', async () => {
   process.env.DEV_MODE = '1'
+  process.env.AUTHENTIK_ISSUER = 'https://idp.example.test' // generic, env-driven (no real IdP in repo)
   const { app, db } = await inMemory()
   const srv = app.listen(0)
   srv.keepAliveTimeout = 1
@@ -264,7 +266,7 @@ test('security: CSP header is present and does not duplicate proxy headers', asy
   assert.ok(csp, 'CSP header must be present')
   assert.ok(csp!.includes("default-src 'self'"))
   assert.ok(csp!.includes("script-src 'self'"))
-  assert.ok(csp!.includes("form-action 'self' https://auth.kaisystems.nl"))
+  assert.ok(csp!.includes(`form-action 'self' ${process.env.AUTHENTIK_ISSUER}`))
   assert.ok(csp!.includes("object-src 'none'"))
   // Permissions-Policy must be present.
   const pp = res.headers.get('permissions-policy')
