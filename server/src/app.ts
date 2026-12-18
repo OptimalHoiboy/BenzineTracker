@@ -77,8 +77,8 @@ export async function createApp(dbPath?: string): Promise<Created> {
   app.use(cookieParser())
 
   // Public auth config so the frontend knows which logout flow to use.
-  // Registered BEFORE setupAuth: the OIDC middleware is dual-mounted and must
-  // not run (twice) on this path — a responding route short-circuits it.
+  // Registered BEFORE setupAuth: a responding route short-circuits the OIDC
+  // middleware, so this path never reaches the auth() instance.
   app.get('/api/auth/config', (_req, res) => {
     res.json({ dev: config.devMode })
   })

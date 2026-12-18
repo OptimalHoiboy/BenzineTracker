@@ -70,19 +70,13 @@ export async function setupAuth(app: Express, db: Db): Promise<void> {
     idpLogout: true, // RP-initiated logout: /logout also ends the Authentik SSO session
     authorizationParams: { scope: 'openid profile email groups' },
   })
-  app.use('/api/auth', authMiddleware)
-
-  // OIDC callback alias: Authentik posts the form_post response to
-  // ${APP_BASE_URL}/callback (the registered redirect URI), but the middleware
-  // above only sees /api/auth/* . Translate the root callback path to the
-  // mount path so the library handles it. This is a pure path rewrite — no
-  // second auth() instance — so the appSession guard never double-runs.
-  app.use((req: Request, _res: Response, next: NextFunction) => {
-    if (req.method === 'POST' && req.path === '/callback') {
-      req.url = '/api/auth/callback' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '')
-    }
-    next()
-  })
+  // Mount the OIDC middleware at the ROOT: its routes are /login, /logout and
+  // /callback, and the redirect URI registered in Authentik is ${APP_BASE_URL}/callback.
+  // Earlier commits mounted it at /api/auth and moved baseURL, which broke the
+  // redirect URI (Authentik 'Redirect URI Error', then 'Cannot POST /callback').
+  // The old 'req[appSession] is already set' crash came from DUAL mounting
+  // (path + root); with a single root mount that cannot happen.
+  app.use(authMiddleware)
 
   app.use((req: Request, _res: Response, next: NextFunction) => {
     const oidc = (req as Request & { oidc?: { isAuthenticated(): boolean; user?: Record<string, unknown> } }).oidc
