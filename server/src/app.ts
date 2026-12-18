@@ -108,16 +108,16 @@ export async function createApp(dbPath?: string): Promise<Created> {
   // the SPA's index.html with a 200.
   const distDir = join(__dirname, '..', '..', 'dist')
   if (existsSync(distDir)) {
-    app.use(express.static(distDir))
     // Serve index.html WITH the timezone meta tag injected (for both "/" and
-    // "/index.html"). Must come after express.static so hashed assets still
-    // win, but before the SPA fallback regex.
+    // "/index.html"). Registered BEFORE express.static so the injected file
+    // wins over the raw dist copy; hashed assets still come from static.
     const sendIndex = (_req: Request, res: Response) => {
       const distIndex = join(distDir, 'index.html')
       if (!existsSync(distIndex)) return res.status(404).json({ error: 'not found' })
       res.type('html').send(readFileSync(distIndex, 'utf8').replace('<head>', `<head>\n    <meta name="app-timezone" content="${config.tz}">`))
     }
     app.get(['/index.html', '/'], sendIndex)
+    app.use(express.static(distDir))
     // Real 404 for unknown asset / well-known paths (before the SPA fallback).
     app.use(['/assets', '/.well-known'], (_req, res) => {
       res.status(404).json({ error: 'not found' })
