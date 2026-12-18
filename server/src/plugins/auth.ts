@@ -78,6 +78,19 @@ export async function setupAuth(app: Express, db: Db): Promise<void> {
   // (path + root); with a single root mount that cannot happen.
   app.use(authMiddleware)
 
+  // Alias: the frontend (and any bookmarked /api/auth/* URLs) expects the OIDC
+  // routes under /api/auth. These are pure path rewrites into the single root
+  // mount above — no second auth() instance, so the appSession guard never
+  // double-runs. Registered BEFORE the rewrite so /api/auth/config still wins.
+  const oidcAlias = (req: Request, _res: Response, next: NextFunction) => {
+    const sub = req.path.replace(/^\/api\/auth/, '') || '/'
+    if (sub === '/login' || sub === '/logout' || sub === '/callback') {
+      req.url = sub + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '')
+    }
+    next()
+  }
+  app.use(oidcAlias)
+
   app.use((req: Request, _res: Response, next: NextFunction) => {
     const oidc = (req as Request & { oidc?: { isAuthenticated(): boolean; user?: Record<string, unknown> } }).oidc
     if (oidc && oidc.isAuthenticated()) {
