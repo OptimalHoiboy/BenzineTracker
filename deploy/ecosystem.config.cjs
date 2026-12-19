@@ -1,5 +1,5 @@
 // pm2 alternative to the systemd unit (deploy/benzine.service).
-// Use EITHER systemd OR pm2, never both.
+// Use EITHER systemd OR pm2, never both. Systemd is the primary, tested path.
 //
 // Install:  npm i -g pm2 && pm2 start deploy/ecosystem.config.cjs && pm2 save
 module.exports = {
@@ -7,12 +7,14 @@ module.exports = {
     {
       name: 'benzine',
       cwd: '/opt/benzinetracker/server',
-      script: 'server.js',
+      // Node >= 23.6 runs TypeScript natively — no build step for the backend.
+      script: 'src/index.ts',
+      // pm2 does not source .env; load it via Node's --env-file (same flag as
+      // the systemd unit). Full env lives in server/.env (chmod 600).
+      node_args: '--env-file-if-exists=.env',
       env: {
         NODE_ENV: 'production',
         PORT: 3000,
-        // Full env lives in server/.env (chmod 600). pm2 does not source it,
-        // so either load it via dotenv in server.js or mirror keys here.
       },
       max_memory_restart: '300M',
       autorestart: true,

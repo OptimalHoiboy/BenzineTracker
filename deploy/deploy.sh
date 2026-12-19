@@ -19,12 +19,12 @@ git -C "$REPO_DIR" reset --hard "origin/$BRANCH"
 
 # 2. Ensure .env exists (never overwrite an existing one)
 if [[ ! -f "$ENV_FILE" ]]; then
-  if [[ -f "$REPO_DIR/deploy/.env.example" ]]; then
+  if [[ -f "$REPO_DIR/server/.env.example" ]]; then
     log "creating $ENV_FILE from template — EDIT IT WITH REAL SECRETS, chmod 600"
-    cp "$REPO_DIR/deploy/.env.example" "$ENV_FILE"
+    cp "$REPO_DIR/server/.env.example" "$ENV_FILE"
     chmod 600 "$ENV_FILE"
   else
-    echo "WARNING: no deploy/.env.example template found; create $ENV_FILE manually" >&2
+    echo "WARNING: no server/.env.example template found; create $ENV_FILE manually" >&2
   fi
 fi
 [[ -f "$ENV_FILE" ]] && chmod 600 "$ENV_FILE"
@@ -52,7 +52,8 @@ fi
 if [[ -f "$REPO_DIR/package.json" ]]; then
   log "building frontend"
   cd "$REPO_DIR"
-  npm ci --no-audit --no-fund
+  # --legacy-peer-deps: vite 8 vs @vitejs/plugin-react peer-range conflict
+  npm ci --no-audit --no-fund --legacy-peer-deps
   npm run build
 fi
 

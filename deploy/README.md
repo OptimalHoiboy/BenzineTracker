@@ -1,7 +1,7 @@
 # BenzineTracker — Ops Runbook
 
 Fuel-cost splitting app for two household users / two cars.
-Stack: Express + better-sqlite3 (backend `server/`), React/Vite (frontend `client/`),
+Stack: Express + better-sqlite3 (backend `server/`), React/Vite (frontend at the repo root),
 Authentik OIDC (auth.example.com).
 Repo: your private GitHub repository (branch `main`).
 
@@ -10,9 +10,9 @@ Repo: your private GitHub repository (branch `main`).
 | File | Purpose |
 |---|---|
 | `benzine.service` | systemd unit (primary way to run the app) |
-| `ecosystem.config.cjs` | pm2 alternative (use either systemd OR pm2) |
+| `ecosystem.config.cjs` | pm2 alternative — runs `server/src/index.ts` (use either systemd OR pm2) |
 | `deploy.sh` | idempotent deploy: pull → npm ci → migrate/seed → build client → restart |
-| `.env.example` | env template — copy to `server/.env`, chmod 600, never commit real values |
+| `../server/.env.example` | env template — copy to `server/.env`, chmod 600, never commit real values |
 | `smoke.sh` | curl-based smoke test against a running server |
 | `../docs/api-admin.md` | admin API contract (audit, persons, token, export) |
 
@@ -21,15 +21,19 @@ Repo: your private GitHub repository (branch `main`).
 | Var | Example | Notes |
 |---|---|---|
 | `PORT` | `3000` | Express listen port |
-| `DB_PATH` | `./data/benzine.sqlite` | SQLite file |
+| `DB_PATH` | `./data/benzine.db` | SQLite file (default `data/benzine.db`) |
 | `AUTHENTIK_CLIENT_ID` | — | from Authentik, share out-of-band |
 | `AUTHENTIK_CLIENT_SECRET` | — | secret; never in git/chat |
 | `AUTHENTIK_ISSUER` | `https://auth.example.com` | OIDC issuer |
 | `SESSION_SECRET` | `openssl rand -hex 32` | session cookie signing |
 | `DEV_MODE` | `false` | `true` enables cookie bypass **dev only** |
-| `ADMIN_GROUP` | `benzine-admins` | Authentik group granting admin |
+| `ADMIN_GROUP` | `benzine-admins` | Authentik group granting admin rights |
+| `APP_BASE_URL` | `https://benzine.example.com` | external app origin; redirect URI = `${APP_BASE_URL}/callback` |
+| `APP_TIMEZONE` | `Europe/Amsterdam` | IANA zone for "today" defaults and date labels |
+| `AUTH_FORM_ACTION_ORIGIN` | — | extra CSP form-action origin (default: issuer origin) |
 
-Redirect URI to register in Authentik: `https://benzine.example.com/api/auth/callback`.
+Redirect URI to register in Authentik: `https://benzine.example.com/callback` —
+exactly, without any `/api/auth` prefix (a suffix causes a Redirect URI Error).
 
 ## First-time VM setup (one-off)
 
@@ -38,7 +42,7 @@ ssh youruser@your-server
 # node v26 (nvm) + git + libatomic1 already installed; symlinks /usr/local/bin/{node,npm,npx}
 git clone <your-repo-url> ~/BenzineTracker   # needs deploy key access
 cd ~/BenzineTracker
-cp deploy/.env.example server/.env && chmod 600 server/.env   # fill real secrets
+cp server/.env.example server/.env && chmod 600 server/.env   # fill real secrets
 # install systemd unit:
 sudo cp deploy/benzine.service /etc/systemd/system/benzine.service
 sudo systemctl daemon-reload && sudo systemctl enable --now benzine
