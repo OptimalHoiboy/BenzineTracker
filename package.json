@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.3.0",
   "type": "module",
+  "license": "AGPL-3.0-only",
   "description": "BenzineTracker — fuel-cost splitting for shared cars (React + Express + SQLite)",
   "scripts": {
     "dev": "vite",
